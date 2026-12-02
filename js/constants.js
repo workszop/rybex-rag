@@ -188,10 +188,10 @@ const LANES=()=>[
 // The components a knowledge assistant usually needs: used only by the worked example, never shown to the team as a hint or template.
 const PRESET={rag:['doc','chunk','rag','llm','vec','chat','acl','mon']};
 const INFRA=['local','cloud','hybrid'];
-// Model calls go through the class Worker (worker/), which holds the OpenRouter key. ?ai=<url> overrides it for testing.
-const AI_DEFAULT_URL='https://rybex-ai.andrzey-jankowski.workers.dev';
-// ?ai= is for local testing only: a link must not be able to send the saved class code to another server.
-const AI_URL=(()=>{try{const q=new URLSearchParams(location.search).get('ai');if(q&&/^(localhost|127\.0\.0\.1)$/.test(new URL(q).hostname))return q.replace(/\/+$/,'')}catch(e){}return AI_DEFAULT_URL})();
+// Model calls go through the shared edu-gateway Worker (js/edu-gateway.js is its browser client), which holds the OpenRouter key. ?ai=<url> overrides it for testing.
+const AI_DEFAULT_URL='https://edu-gateway.andrzey-jankowski.workers.dev';
+// ?ai= is for testing only (localhost, or our own staging gateway): a link must not be able to send the saved class code to another server.
+const AI_URL=(()=>{try{const q=new URLSearchParams(location.search).get('ai');if(q&&/^(localhost|127\.0\.0\.1|edu-gateway-staging\.andrzey-jankowski\.workers\.dev)$/.test(new URL(q).hostname))return q.replace(/\/+$/,'')}catch(e){}return AI_DEFAULT_URL})();
 const AI_MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash',name:'DeepSeek V4.1 Flash',pin:.045,pout:.5},haiku:{id:'anthropic/claude-haiku-5.5',name:'Claude Haiku 5.5',pin:.1,pout:.5}};
 const AI_TRACKS=['rag'],AI_CONCURRENCY=4,AI_TIMEOUT_MS=45000,AI_RETRY_MS=1500,AI_MAX_FAIL=.2;
 
