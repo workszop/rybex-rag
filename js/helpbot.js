@@ -1,11 +1,11 @@
 // js/helpbot.js - Pomocnik warsztatu: the robot in the bottom-right corner opens a chat for students who are stuck.
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
 // It works only once the class code is connected (AIS.state==='ready') and uses the lab's model (S.ai.model) through
-// the class Worker (callModel). It knows how the app works (HELP_GUIDE), sees where the team stands (helpContext) and may
+// the class gateway (callModel). It knows how the app works (HELP_GUIDE), sees where the team stands (helpContext) and may
 // read the app's own source from the public GitHub repo when the guide is not enough (HELP_FILES, at most 2 rounds).
 // It guides; it does not give quiz answers, the puzzle order or which files are traps.
 const HELP_REPO='https://raw.githubusercontent.com/workszop/rybex-rag/main/';
-const HELP_FILES=['README.md','rybex-ai-workshop.html','js/ai-client.js','js/constants.js','js/data.js','js/deliver.js','js/demos.js','js/deploy.js','js/docs.js','js/golive.js','js/helpers.js','js/lab-core.js','js/lab-rag.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/views-start.js','rooms/engine.js','rooms/room-rag.js','worker/README.md','worker/src/index.js'];
+const HELP_FILES=['README.md','rybex-ai-workshop.html','js/ai-client.js','js/constants.js','js/data.js','js/deliver.js','js/demos.js','js/deploy.js','js/docs.js','js/golive.js','js/helpers.js','js/lab-core.js','js/lab-rag.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/views-start.js','rooms/engine.js','rooms/room-rag.js','js/edu-gateway.js'];
 const HELP_MAX_READ=7000,HELP_HISTORY=10;
 const HELP_GUIDE=`APLIKACJA „RAG Lab – Rybex” (warsztat: asystent wiedzy firmowej, RAG). Fikcyjny zakład konserw rybnych Rybex. Zespoły studentów budują asystenta, który odpowiada pracownikom na pytania o procedury, cytując źródła. Działa w przeglądarce, bez instalacji; praca zespołu zapisuje się w tej przeglądarce (localStorage), plik zespołu można pobrać i wczytać (pasek zespołu na górze).
 
