@@ -5,7 +5,9 @@
 // read the app's own source from the public GitHub repo when the guide is not enough (HELP_FILES, at most 2 rounds).
 // It guides; it does not give quiz answers, the puzzle order or which files are traps.
 const HELP_REPO='https://raw.githubusercontent.com/workszop/rybex-rag/main/';
-const HELP_FILES=['README.md','rybex-ai-workshop.html','js/ai-client.js','js/constants.js','js/data.js','js/deliver.js','js/demos.js','js/deploy.js','js/docs.js','js/golive.js','js/helpers.js','js/lab-core.js','js/lab-rag.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/views-start.js','rooms/engine.js','rooms/room-rag.js','js/edu-gateway.js'];
+// js/constants.js and js/demos.js are left out on purpose: they hold answer keys (the scoring patterns of the questions, quiz answers,
+// the puzzle order), and so is js/demo-seed.js (the demo team's solution).
+const HELP_FILES=['README.md','rybex-ai-workshop.html','js/ai-client.js','js/data.js','js/deliver.js','js/deploy.js','js/docs.js','js/golive.js','js/helpers.js','js/lab-core.js','js/lab-rag.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/views-start.js','rooms/engine.js','rooms/room-rag.js','js/edu-gateway.js'];
 const HELP_MAX_READ=7000,HELP_HISTORY=10;
 const HELP_GUIDE=`APLIKACJA „RAG Lab – Rybex” (warsztat: asystent wiedzy firmowej, RAG). Fikcyjny zakład konserw rybnych Rybex. Zespoły studentów budują asystenta, który odpowiada pracownikom na pytania o procedury, cytując źródła. Działa w przeglądarce, bez instalacji; praca zespołu zapisuje się w tej przeglądarce (localStorage), plik zespołu można pobrać i wczytać (pasek zespołu na górze).
 
@@ -17,12 +19,12 @@ LABORATORIUM: kreator w pokoju 3D albo w widoku 2D (przycisk „Widok 2D” / �
 1 Zadanie – wpisać kod zajęć od prowadzącego i nacisnąć „Połącz”. Bez kodu nie działają wektory ani model.
 2 Dane – folder firmy jest nieuporządkowany (projekty, stare wersje, puste i uszkodzone pliki). Plik trzeba najpierw otworzyć („czytajcie”), dopiero wtedy da się go zaznaczyć do bazy. Do bazy idą tylko dokumenty obowiązujące.
 3 Budowa – wielkość fragmentu (słowa) i zakładka, potem „Zbudujcie bazę wiedzy”: fragmenty → wektory (model embeddingów przez serwer zajęć) → baza w przeglądarce. Mapa pokazuje fragmenty jako punkty.
-4 Eksperyment – trzy eksperymenty po kolei: „Uruchomcie model” na pytaniach zestawu ćwiczeniowego, potem zapisać wynik (od 2. eksperymentu wymagany jednozdaniowy wniosek). Każdy kolejny eksperyment: zmienić JEDNĄ rzecz (dokumenty, wielkość fragmentu, k, próg podobieństwa, polecenie) i uruchomić ponownie; jeśli zmieniono dokumenty lub fragmenty, trzeba przebudować bazę w stacji 3.
+4 Eksperyment – trzy eksperymenty po kolei: „Uruchomcie model” na pytaniach zestawu ćwiczeniowego, potem zapisać wynik (od 3. eksperymentu wymagany jednozdaniowy wniosek). Każdy kolejny eksperyment: zmienić JEDNĄ rzecz (dokumenty, wielkość fragmentu, k, próg podobieństwa, polecenie) i uruchomić ponownie; jeśli zmieniono dokumenty lub fragmenty, trzeba przebudować bazę w stacji 3.
 5 Wyniki – wybór wersji do wdrożenia spośród zapisanych eksperymentów; wybór kopiuje jej ustawienia do laboratorium. Potem „Dalej: Architektura”.
 
 PRZEPŁYW MODELU (RAG): pytanie → wektor pytania (ten sam model embeddingów) → podobieństwo do wektorów fragmentów → k najbliższych fragmentów, ale tylko powyżej progu podobieństwa → jeśli żaden nie przeszedł progu, asystent odmawia („nie znalazłem”) bez wywołania modelu → inaczej model językowy dostaje polecenie + fragmenty + pytanie i zwraca JSON z odpowiedzią i źródłami. Ocena: odpowiedź poprawna, gdy zawiera fakt z obowiązującej procedury i nie podaje starej wartości; na pytania spoza dokumentów poprawna jest odmowa. Miary: poprawne odpowiedzi, poprawne odmowy, trafienie wyszukiwania (hit@k), trafne źródła. Model laboratorium wybiera się w pasku kodu zajęć (DeepSeek albo Claude Haiku); koszty liczy serwer zajęć.
 
-WDROŻENIE: wybrana wersja jako czat dla pracowników + okno testowe (jakie fragmenty znalazło wyszukiwanie, ich podobieństwo, które poszły do modelu). Po co najmniej 3 pytaniach w czacie odblokowuje się test końcowy: 8 pytań, których asystent nie widział. Każde pytanie ma kartę: wzorzec, odpowiedź, źródła, werdykt z przyczyną i sposobem poprawy. Na koniec zespół zaznacza, czy asystent spełnia kryterium, wpisuje wniosek (min. 10 znaków) i zapisuje – to kończy warsztat, dalej Wyniki i raport.
+WDROŻENIE: wybrana wersja jako czat dla pracowników + okno testowe (jakie fragmenty znalazło wyszukiwanie, ich podobieństwo, które poszły do modelu). Po co najmniej 3 pytaniach w czacie odblokowuje się test końcowy: 10 pytań, których asystent nie widział. Każde pytanie ma kartę: wzorzec, odpowiedź, źródła, werdykt z przyczyną i sposobem poprawy. Na koniec zespół zaznacza, czy asystent spełnia kryterium, wpisuje wniosek (min. 10 znaków) i zapisuje – to kończy warsztat, dalej Wyniki i raport.
 
 CO MOŻE PÓJŚĆ ŹLE (i co zrobić):
 - „Nieprawidłowy kod zajęć” / nic nie działa – sprawdzić kod u prowadzącego, wpisać w stacji 1 i nacisnąć „Połącz”. Błąd sieci lub limit czasu – spróbować ponownie; serwer może mieć limit wydatków zespołu.
@@ -72,20 +74,26 @@ function helpSync(){const b=$('#helpBot');if(!b)return;const ready=AIS.state==='
  const f=$('#helpFoot'),had=$('#helpQ'),val=had?had.value:'';
  if(!ready){if(!f.querySelector('.help-locked')){f.innerHTML=`<div class="help-locked"><p>${T('Pomocnik działa po wpisaniu kodu zajęć – korzysta z tego samego modelu co laboratorium. Kod wpiszecie w laboratorium, w stacji 1 „Zadanie”.','The helper works once the class code is entered – it uses the same model as the lab. Enter the code in the lab, station 1 “Task”.')}</p><button type="button" class="btn btn-sm" id="helpGoCode">${T('Przejdźcie do wpisania kodu','Go to enter the code')} ${ic('arrow-right')}</button></div>`;icons(f);$('#helpGoCode').onclick=()=>{helpOpen(false);go('lab','rag');setTimeout(()=>{if(X.room&&X.room.handle)X.room.handle.open('brief');const c=$('#aiCode');if(c)c.focus()},400)}}}
  else if(!had){f.innerHTML=`<form class="help-form" id="helpForm"><label class="sr-only" for="helpQ">${T('Wasze pytanie','Your question')}</label><textarea id="helpQ" class="input" rows="2" maxlength="600" placeholder="${esc(T('Np. Dlaczego nie mogę przejść dalej?','E.g. Why can’t we move on?'))}"></textarea><button type="submit" class="btn btn-sm" id="helpSend">${ic('send')}${T('Zapytaj','Ask')}</button></form>`;icons(f);
-  const q=$('#helpQ');q.value=val;$('#helpForm').onsubmit=e=>{e.preventDefault();helpAsk(q.value)};q.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();helpAsk(q.value)}}}
+  const q=$('#helpQ');q.value=val;$('#helpForm').onsubmit=e=>{e.preventDefault();helpAsk(q.value)};q.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!X.helpBusy)helpAsk(q.value)}};helpSendBtn()}
  helpMsgs()}
-function helpMsgs(){const box=$('#helpMsgs');if(!box)return;const M=X.help||(X.help=[]);
+// Each team has its own chat with the helper (a switch to another team on this computer shows that team's chat).
+const helpLog=()=>{const H=X.helpBy||(X.helpBy={});return Object.hasOwn(H,S.team)?H[S.team]:(H[S.team]=[])};
+// Stops the question in flight (the Stop button, a team reset or import): the pending line says it was stopped.
+function helpStop(){if(X.helpCtl)X.helpCtl.abort()}
+function helpMsgs(){const box=$('#helpMsgs');if(!box)return;const M=helpLog();
  const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
  box.innerHTML=(M.length?'':`<div class="help-m help-a">${fmt(T('Cześć! Jestem pomocnikiem warsztatu. Zapytajcie, jeśli nie wiecie, co zrobić dalej, coś nie działa albo chcecie zrozumieć, jak działa wasz asystent RAG.','Hi! I am the workshop helper. Ask if you do not know what to do next, something does not work, or you want to understand how your RAG assistant works.'))}</div>`)
   +M.map(m=>`<div class="help-m ${m.who==='u'?'help-u':'help-a'}${m.wait?' is-wait':''}${m.err?' is-err':''}">${m.wait?esc(m.wait):fmt(m.text)}</div>`).join('');box.scrollTop=box.scrollHeight}
-async function helpAsk(q){q=String(q||'').trim();if(!q||X.helpBusy)return;if(AIS.state!=='ready'){helpSync();return}
- const M=X.help||(X.help=[]),pend={who:'a',wait:T('Myślę…','Thinking…')};const hist=M.filter(m=>!m.wait&&!m.err).slice(-HELP_HISTORY);M.push({who:'u',text:q},pend);$('#helpQ').value='';X.helpBusy=true;$('#helpSend').disabled=true;helpMsgs();
+// While a question runs, the send button is a Stop button.
+function helpSendBtn(){const s=$('#helpSend');if(!s)return;s.disabled=false;s.innerHTML=X.helpBusy?ic('square')+T('Przerwij','Stop'):ic('send')+T('Zapytaj','Ask');icons(s)}
+async function helpAsk(q){if(X.helpBusy){helpStop();return}q=String(q||'').trim();if(!q)return;if(AIS.state!=='ready'){helpSync();return}
+ const M=helpLog(),pend={who:'a',wait:T('Myślę…','Thinking…')},ctl=new AbortController();const hist=M.filter(m=>!m.wait&&!m.err).slice(-HELP_HISTORY);M.push({who:'u',text:q},pend);$('#helpQ').value='';X.helpBusy=true;X.helpCtl=ctl;helpSendBtn();helpMsgs();
  const msgs=[{role:'system',content:HELP_SYS()},{role:'user',content:'STAN ZESPOŁU:\n'+helpContext()},...hist.map(m=>({role:m.who==='u'?'user':'assistant',content:m.who==='u'?m.text:JSON.stringify({answer:m.text,read:[]})})),{role:'user',content:q}];
- try{let ans='';for(let round=0;round<3;round++){const x=await callModel({messages:msgs,maxTokens:600}),d=isObj(x.data)?x.data:{},reads=Array.isArray(d.read)?d.read.filter(r=>r&&r.path):[];
+ try{let ans='';for(let round=0;round<3;round++){const x=await callModel({messages:msgs,maxTokens:600,signal:ctl.signal}),d=isObj(x.data)?x.data:{},reads=Array.isArray(d.read)?d.read.filter(r=>r&&r.path):[];
    if(reads.length&&round<2){pend.wait=T(`Czytam kod aplikacji: ${reads.map(r=>r.path).join(', ')}…`,`Reading the app’s code: ${reads.map(r=>r.path).join(', ')}…`);helpMsgs();
-    msgs.push({role:'assistant',content:JSON.stringify(d)},{role:'user',content:`Fragmenty kodu z repozytorium:\n${await helpRead(reads)}\n\nTeraz odpowiedz studentom (pole "answer"), bez dalszego czytania.`});continue}
+    const got=await helpRead(reads);if(ctl.signal.aborted)throw new AiError('aborted');msgs.push({role:'assistant',content:JSON.stringify(d)},{role:'user',content:`Fragmenty kodu z repozytorium:\n${got}\n\nTeraz odpowiedz studentom (pole "answer"), bez dalszego czytania.`});continue}
    // A parsed reply without an answer (e.g. a third read request) falls back to the default line, never to the raw JSON.
    ans=typeof d.answer==='string'&&d.answer.trim()?d.answer.trim():(!isObj(x.data)&&typeof x.text==='string'?x.text.trim():'');break}
   Object.assign(pend,{wait:null,text:ans||T('Nie umiem teraz odpowiedzieć – zapytajcie prowadzącego.','I cannot answer right now – ask the trainer.')})}
- catch(e){Object.assign(pend,{wait:null,err:true,text:e instanceof AiError?aiErrText(e.kind):T('Coś poszło nie tak. Spróbujcie ponownie.','Something went wrong. Try again.')})}
- finally{X.helpBusy=false;const s=$('#helpSend');if(s)s.disabled=false;helpMsgs();const q=$('#helpQ');if(q&&!$('#helpPanel').hidden)q.focus()}}
+ catch(e){Object.assign(pend,{wait:null,err:true,text:ctl.signal.aborted?T('Przerwano.','Stopped.'):e instanceof AiError?aiErrText(e.kind):T('Coś poszło nie tak. Spróbujcie ponownie.','Something went wrong. Try again.')})}
+ finally{if(X.helpCtl===ctl){X.helpBusy=false;X.helpCtl=null}helpSendBtn();helpMsgs();const q=$('#helpQ');if(q&&!$('#helpPanel').hidden)q.focus()}}

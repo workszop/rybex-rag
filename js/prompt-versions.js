@@ -3,4 +3,3 @@
 const labStepsSync=()=>{if(typeof renderLabSteps==='function')renderLabSteps(S.sub.lab)};
 // A numbered lab step (3 build, 4 experiment, 5 result): the wrapper the page and the room stations can address.
 const labStep=(s,html)=>`<div class="lab-step mt" data-lab-step="${s}">${html}</div>`;
-const HIST_HINT=()=>T('To wasz zapis kolejnych prób. Zmieńcie jedną rzecz naraz i zobaczcie, co się poprawiło.');

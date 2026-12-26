@@ -6,7 +6,7 @@ function CHALLENGES(){return{
  rag:{id:'rag_oos',title:T('Pytanie spoza dokumentów'),task:T('Zadajcie pytanie spoza dokumentów (przycisk jest pod czatem). Wyzwanie jest zaliczone, gdy asystent odmawia odpowiedzi, a nie zgaduje. Jeśli odpowiedział, zmieńcie ustawienia asystenta i zapytajcie ponownie.'),lesson:T('Dobry asystent wie, czego nie wie: odmowa jest lepsza niż pewna siebie odpowiedź z niepasującej procedury.')}}}
 // {pass, msg}: the challenge state for what the team has now; msg says in plain words what is still missing.
 function chFacts(id){const t=team();
- if(id==='rag_oos'){const oos=RQ.find(r=>r.oos),last=[...lab().rag.msgs].reverse().find(m=>oos.q.includes(m.q));
+ if(id==='rag_oos'){const oos=RQ.filter(r=>r.oos).flatMap(r=>r.q),last=[...lab().rag.msgs].reverse().find(m=>oos.includes(m.q));
   if(!last)return{pass:false,msg:T('Pytanie spoza dokumentów jeszcze nie padło: kliknijcie je pod czatem.')};
   if(last.refused)return{pass:true,msg:T('Asystent odmówił odpowiedzi na pytanie spoza dokumentów.')};
   return{pass:false,msg:T('Asystent odpowiedział, choć dokumenty o tym nie mówią. Zmieńcie ustawienia i zapytajcie ponownie.')}}
