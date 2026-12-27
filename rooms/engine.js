@@ -1281,14 +1281,19 @@
     function build3d(T, spec, local) {
       const lon = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); local.off.push(() => t.removeEventListener(ev, fn, o)); };
       const canvas = local.canvas = el('canvas', { class: 'room-canvas', tabindex: '-1', role: 'img', 'aria-label': L.canvas });
-      const renderer = local.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      // No graphics card (the browser draws on the processor): a zoom room is drawn smaller, with simpler shadows, or it
+      // would take seconds a frame.
+      const soft = !!spec.zoom && (() => { try { const c = document.createElement('canvas'), gl = c.getContext('webgl2'), x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(n); } catch (_) { return false; } })();
+      const renderer = local.renderer = new T.WebGLRenderer({ canvas, antialias: !soft, powerPreference: 'high-performance' });
       if (spec.zoom) rootEl.classList.add('is-zoom');
       const api = { byKey: {}, glideTo: () => 0, dispose: () => {}, setData: d => { if (spec.setData) { try { spec.setData(d); } catch (err) { console.warn('Rooms: room setData failed', err); } } } };
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PR_MAX));
+      renderer.setPixelRatio(soft ? 0.5 : Math.min(window.devicePixelRatio || 1, PR_MAX));
       renderer.outputColorSpace = T.SRGBColorSpace;
       // Neutral keeps the brand yellow and blue at their own hue up to the highlights (ACES bleaches and shifts them).
       renderer.toneMapping = T.NeutralToneMapping;
-      renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = soft ? T.BasicShadowMap : T.PCFSoftShadowMap;
+      // Zoom rooms: the furniture stands still, so shadows are drawn again only while something moves (see zTick).
+      if (spec.zoom) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
       rootEl.prepend(canvas);
 
       renderer.toneMappingExposure = spec.exposure || 1.25;
@@ -1404,7 +1409,11 @@
       let drag = null, hover = null; // the pointer (see below)
       let path = null, shot = null, zaz = Z ? Z.az : 0, zel = Z ? Z.el : 0, cheer = 0, bot = null, setLooks = () => {}, celebrate = () => {}, zTick = () => {};
       if (Z) {
-        api.zoom = true; pos.y = EYE;
+        api.zoom = true; pos.y = EYE; let stir = 4;
+        if (soft) scene.traverse(o => { // fewer and simpler shaders, no fine relief: it would not show at this size
+          if (o.isLight && o.shadow) { o.shadow.mapSize.set(1024, 1024); o.shadow.bias = -0.002; }
+          for (const m of [].concat(o.material || [])) { m.bumpMap = m.roughnessMap = m.normalMap = null; if (m.map) m.map.anisotropy = 1; }
+        });
         // A* on a 0.2 m grid, then straightened; null when there is no way through.
         const G = 0.2, nx = Math.ceil((b.x1 - b.x0) / G), nz = Math.ceil((b.z1 - b.z0) / G);
         const clear = (a, c) => { const n = Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / 0.08); for (let i = 1; i < n; i++) if (blocked(a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n)) return false; return true; };
@@ -1466,7 +1475,7 @@
         const flush = () => {
           if (!states) return; const first = !shownStates;
           for (const k of STATIONS) { if (setLook(k, states[k] === 'locked') && !first && states[k] !== 'locked' && !reducedMotion) looks[k].pop = 1; if (!first && states[k] === 'done' && shownStates[k] !== 'done') celebrate(k); }
-          shownStates = { ...states }; target = STATIONS.find(k => states[k] === 'next') || null; dirty = true;
+          stir = 4; shownStates = { ...states }; target = STATIONS.find(k => states[k] === 'next') || null; dirty = true;
           if (spec.onProgress) { try { spec.onProgress(shownStates); } catch (err) { console.warn('Rooms: room onProgress failed', err); } }
         };
         api.setStates = st => { states = { ...st }; if (!shownStates || (station === 'none' && !shot)) flush(); };
@@ -1549,6 +1558,8 @@
           cheer = Math.max(0, cheer - dt * 0.75); bot.pose(dt, { moving: go, cheer, still: reducedMotion });
           bot.steps = go ? (bot.steps || 0) + 1 : 0; if (dirty || bot.steps % 14 === 13) drawDots(); else if (!go && bot.was) drawDots(); bot.was = go;
           const home = !at; dots.visible = home; ring.visible = home && !!target; if (!reducedMotion) { const s = 1 + Math.sin(clock * 3.6) * 0.09; ring.scale.set(s, 1, s); }
+          if (go || cheer > 0 || (soft ? false : STATIONS.some(k => looks[k] && looks[k].pop > 0))) stir = 4;
+          if (stir > 0) { stir--; if (!soft || !go || stir % 2) renderer.shadowMap.needsUpdate = true; }
           if (!at) zoomStep(dt, go);
           const fov = poseOf(at);
           if (shot) {
@@ -1556,7 +1567,7 @@
             camera.position.lerpVectors(shot.p, oP, e); camera.quaternion.copy(shot.q).slerp(oQ, e); camera.fov = shot.f + (fov - shot.f) * e; if (k >= 1) { shot = null; if (!at) flush(); }
           } else { camera.position.copy(oP); camera.quaternion.copy(oQ); camera.fov = fov; }
           // Backed against a wall the camera would sit in the robot's head: then the team sees through its eyes instead.
-          { const l = Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z); bot.group.visible = !!at || !!shot || zi < 0.3 || l > (bot.group.visible ? 1.35 : 1.6); }
+          { const l = Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z); const v = !!at || !!shot || zi < 0.3 || l > (bot.group.visible ? 1.35 : 1.6); if (v !== bot.group.visible) { bot.group.visible = v; stir = 4; } }
           camera.near = at || shot ? 0.12 : Math.max(0.12, 4 * Math.pow(1 - zi, 3)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
           for (const k in looks) { const L = looks[k]; if (L.pop > 0) { L.pop = Math.max(0, L.pop - dt * 1.6); const s = 1 + Math.sin(L.pop * Math.PI * 2) * 0.05 * L.pop; for (const m of api.byKey[k].meshes) m.scale.setScalar(s); } }
           if (flyT < 2.4) { flyT += dt; fly.forEach((f, i) => { f.v[1] -= 5.2 * dt; for (let j = 0; j < 3; j++) f.p[j] += f.v[j] * dt * (j === 1 ? 1 : 0.85); O.position.set(f.p[0], Math.max(0.03, f.p[1]), f.p[2]); O.rotation.set(f.r + flyT * 7, f.r + flyT * 4, 0); O.updateMatrix(); bits.setMatrixAt(i, O.matrix); }); bits.instanceMatrix.needsUpdate = true; } else bits.visible = false;
