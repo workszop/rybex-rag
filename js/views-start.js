@@ -51,7 +51,7 @@ const exampleBtn=()=>`<button type="button" class="btn-ghost" id="showExample">$
 function bindExampleBtn(){const b=$('#showExample');if(b)b.onclick=enterExample}
 
 // ─── View: brief ───
-const GOAL_EX=()=>T('Np. asystent odpowiada poprawnie na 9 z 10 pytań o procedury i odmawia, gdy odpowiedzi nie ma w dokumentach');
+const GOAL_EX=()=>T('Np. asystent odpowiada poprawnie na 80% pytań z odpowiedzią w dokumentach i odmawia przy 100% pytań spoza nich');
 function vBrief(){const M=trMeta(),t=team();
  mainEl.innerHTML=pageHead(T('Projekt końcowy – część technologiczna'),T('Budujecie asystenta wiedzy firmowej – resztę przeprowadzi was pasek u góry. Zespół buduje dla firmy <b>Rybex – producenta konserw rybnych</b> mały działający próbny system (<b>PoC</b>), który odpowiada na pytania pracowników z dokumentów firmy i podaje źródło.','You are building a company knowledge assistant – the bar at the top guides you through the rest. For <b>Rybex, a fish-can manufacturer</b>, the team builds a small working trial system (<b>PoC</b>) that answers employees’ questions from the company documents and names the source.'))
  +taskBoxHTML('brief')
