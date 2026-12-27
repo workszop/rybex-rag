@@ -167,7 +167,8 @@ const roomBar=()=>ROOMS_OFF?'':S.rooms===false?(roomCan()?`<p class="mt" style="
 const ROOM_TITLES=()=>simpleWorkshop()?({brief:{pl:'Notatka i kod',en:'Note and code'},data:{pl:'Dokumenty',en:'Documents'},method:{pl:'Baza wiedzy',en:'Knowledge base'},experiment:{pl:'Próby',en:'Tries'},results:{pl:'Porównanie',en:'Comparison'}}):({brief:{pl:'Zadanie',en:'Brief'},data:{pl:'Dane',en:'Data'},method:{pl:'Budowa',en:'Build'},experiment:{pl:'Eksperyment',en:'Experiment'},results:{pl:'Wyniki',en:'Results'}});
 // What the room shows of the real data: the document codes.
 // The binder cabinet is labelled "current issues": only the procedures in force stand in it (never ARCH-/OLD-/PROJ- files).
-function roomData(k){return{rag:{docs:DOCS.map(d=>d.id).filter(id=>/^PROCES-/.test(id)).sort()}}}
+// docs: the binders' codes; sheets: the same procedures' texts, printed on the papers lying in the room.
+function roomData(k){const cur=DOCS.filter(d=>/^PROCES-/.test(d.id)).sort((a,b)=>a.id<b.id?-1:1),i=S.lang==='en'?1:0;return{rag:{docs:cur.map(d=>d.id),sheets:cur.map(d=>({id:d.id,title:d.t[i],paras:d.p[i]}))}}}
 // An element inside a closed station (jump and path links, gate focus): open that station first.
 function roomShow(el){const sl=el&&X.room&&el.closest&&el.closest('#roomHost .room-slot');if(sl)X.room.handle.open(sl.dataset.station);return el}
 function roomDispose(){if(X.room){X.room.handle.dispose();X.room=null}roomHost.replaceChildren();roomHost.hidden=true;roomHost.classList.remove('is-flat');delete roomHost.dataset.roomStatus;document.body.classList.remove('in-room')}

@@ -185,3 +185,26 @@
 }
 .room-home:hover { background: var(--paper-3, #EAE6E0); }
 .room-home[hidden], .room-full-btn[hidden] { display: none; }
+
+/* ── Zoom rooms (spec.zoom): the room as a model seen from above ───────────
+   The model is a diamond, so the upper left corner of the picture is free: the guide sits there, always on the first screen. */
+.room-root.is-zoom { background: #C4E6F3; }
+.room-root.is-zoom::before { background: radial-gradient(130% 105% at 50% 48%, transparent 66%, rgba(16, 60, 88, .2) 100%); }
+.room-root.is-zoom .room-guide-btn { background: var(--yellow, #FFD500); }
+.room-root.is-zoom .room-guide-btn:hover { background: var(--yellow-600, #E6C000); }
+.room-root.is-zoom .room-hint { top: calc(var(--room-bar-h, 48px) + 12px); bottom: auto; }
+.room-root.is-zoom.is-away .room-hint { opacity: 0; visibility: hidden; pointer-events: none; }
+@media (min-width: 901px) {
+  .room-root.is-zoom .room-hint { left: 20px; transform: none; width: 330px; max-width: 330px; padding: 16px 18px 14px; }
+  .room-root.is-zoom .room-guide-row { flex-direction: column; align-items: stretch; gap: 12px; }
+  .room-root.is-zoom .room-guide-btn { white-space: normal; padding: 11px 16px; }
+}
+/* Going into the room and back out: wheel, pinch, + / - or these buttons. */
+.room-zoom { position: absolute; z-index: 2; right: 20px; top: calc(var(--room-bar-h, 48px) + 20px); display: grid; grid-template-columns: 44px 44px; gap: 6px; transition: opacity .3s ease; }
+.room-zoom button { height: 44px; border: 1px solid var(--line-2, #C9C2B7); border-radius: 12px; background: var(--paper, #fff); color: var(--ink, #1C1917); font: 700 24px/1 var(--font-sans, system-ui, sans-serif); cursor: pointer; }
+.room-zoom button:hover:not(:disabled) { background: var(--paper-3, #EAE6E0); }
+.room-zoom button:disabled { color: var(--ink-3, #78716C); background: var(--paper-2, #F5F3F0); cursor: default; }
+.room-zoom .room-zoom-all { grid-column: 1 / -1; height: auto; min-height: 44px; padding: 6px; font-size: var(--body-sm, 14px); line-height: 1.2; }
+.room-zoom .room-zoom-all:disabled, .room-root.is-zoom.is-away .room-zoom, .room-fallback .room-zoom { visibility: hidden; opacity: 0; }
+@media (max-width: 900px) { .room-zoom { top: auto; right: auto; left: 12px; bottom: 200px; } }
+@media (prefers-reduced-motion: reduce) { .room-zoom { transition: none; } }

@@ -47,7 +47,7 @@ async function fresh(q = '', vp = { width: 1440, height: 900 }, track = 'test', 
 }
 const root = (p, k) => p.$eval('.room-root', (e, k) => e.dataset[k], k);
 // ROOMS_PICK_MS: how long a click on a station (mesh or toolbar) may take to open it; raise it on a software renderer.
-const PICK_MS = Number(process.env.ROOMS_PICK_MS) || 2000;
+const PICK_MS = Number(process.env.ROOMS_PICK_MS) || 3000;
 const waitStation = (p, s, timeout = PICK_MS) => p.waitForFunction(s => document.querySelector('.room-root').dataset.roomStation === s, s, { timeout }).then(() => true, () => false);
 const cam = p => p.evaluate(() => window.__room._debug.cameraPos());
 // Wait until the app room's camera has stopped (the glide to a station takes up to 1.1 s): 6 equal samples 50 ms apart.

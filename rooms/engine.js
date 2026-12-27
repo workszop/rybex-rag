@@ -25,6 +25,16 @@
 // a soft pool of light on the floor that follows its glow (station.pool: [x, z] to place it, false = none);
 // spec.exposure sets the tone-mapping exposure (default 1.25).
 //
+// spec.zoom: the room as a model seen from above, with a robot the team steers. { az, el, fov, home: [x, y, z],
+//   fit: [w, h], orbit } = the overview (angles in radians, fit = metres that must stay in the picture). The wheel,
+//   a pinch, + / - or the zoom buttons go from there down into the room (inside: { fov, h, el, y } = lens, metres of
+//   picture height, camera angle and look-at height at the deepest point; there the team can turn all the way round and
+//   the camera follows the robot; tall: [[x0, z0, x1, z1, height]] = furniture the camera must stay in front of). Opening a
+//   station walks the robot to station.spot ([x, z]) while the camera flies down to station.view; leaving it flies back.
+//   Locked stations (opts.gate) are blank paper and get their colours when they open. spec.onProgress({ brief: 'done' |
+//   'next' | 'locked', ... }) lets the room react. Without spec.zoom the room is walked in first person, as before.
+// spec.backdrop: a texture behind everything (instead of the plain spec.background colour).
+//
 // Panels are MOVED into the room (append), never cloned, so ids, listeners and typed values stay.
 // dispose() takes them out of the slots again and leaves them detached (not in the document) for the app to reuse.
 // Titles and labels may be strings or { pl, en }.
@@ -43,12 +53,14 @@
   // says what to do at this one (opts.steps overrides the lines per station: { brief: 'text' | { pl, en }, ... }).
   const GUIDE = {
     pl: {
+      zoomIn: 'Przybliżcie (kółko myszy lub +)', zoomOut: 'Oddalcie (kółko myszy lub -)', zoomAll: 'Pokażcie cały pokój', zoomBar: 'Widok pokoju',
       step: (n, t) => `Krok ${n} z ${t}`, start: 'Przejdźcie pięć stanowisk po kolei. Zacznijcie od pierwszego.', next: 'Dalej:', go: 'Otwórzcie', finish: 'Zamknijcie',
       done: 'Wszystkie stanowiska odwiedzone. Wrócicie do każdego z paska u góry.', seen: 'odwiedzone', nextMark: 'następne',
       tip: 'Możecie też chodzić: WASD / strzałki, przeciągnijcie, żeby się rozejrzeć.',
       steps: { brief: 'Przeczytajcie zadanie: co system ma robić i na jakich danych.', data: 'Obejrzyjcie dane, na których pracuje system.', method: 'Zobaczcie, jak powstaje rozwiązanie: z czego je zbudujecie.', experiment: 'Zbudujcie pierwszą wersję, uruchomcie ją i zapiszcie wynik. Potem zmieniajcie po jednej rzeczy.', results: 'Obejrzyjcie zapisane eksperymenty i wynik końcowy.' },
     },
     en: {
+      zoomIn: 'Zoom in (mouse wheel or +)', zoomOut: 'Zoom out (mouse wheel or -)', zoomAll: 'Show the whole room', zoomBar: 'Room view',
       step: (n, t) => `Step ${n} of ${t}`, start: 'Go through the five stations in order. Start with the first one.', next: 'Next:', go: 'Open', finish: 'Close',
       done: 'All stations visited. You can return to any of them from the bar at the top.', seen: 'visited', nextMark: 'next',
       tip: 'You can also walk: WASD / arrows, drag to look around.',
@@ -121,31 +133,32 @@
       const m = new window.THREE.Mesh(new window.THREE.CylinderGeometry(r, r, h, 24), material);
       m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
     },
-    // Text on a canvas sprite (a dark pill). Starts 0.32 m tall; the engine rescales station labels every frame so
+    // Text on a canvas sprite (a light plate with a pointer). Starts 0.32 m tall; the engine rescales station labels every frame so
     // they keep a small, steady size on screen. userData.aspect = width / height.
     // n: a number badge in front (the station's place in the walk). userData.setState('next' | 'done' | ''):
-    // next = the badge turns yellow, done = the number stays and a green tick follows the text.
+    // next = a yellow plate, done = a green number and a green tick after the text, locked = a muted plate.
     label(text, n) {
-      const T = window.THREE, fs = 40, pad = 18, h = fs + 16, R = 20, font = `600 ${fs}px Raleway, system-ui, sans-serif`;
+      const T = window.THREE, fs = 36, pad = 24, h = 72, R = 21, font = `600 ${fs}px Raleway, system-ui, sans-serif`;
       const probe = document.createElement('canvas').getContext('2d');
       let state = '';
       const make = () => { // the pill is as wide as its text, so a late font means a new canvas, not a redraw
         probe.font = font; const done = !!n && state === 'done', TW = 30, TG = 14; // tick width and the gap before it
         const tw = Math.ceil(probe.measureText(text).width), x0 = n ? pad - 8 + R * 2 + 12 : pad, w = tw + x0 + pad + (done ? TG + TW : 0);
-        const dark = 'rgba(20,18,16,.74)', ink = '#1c1917', yel = '#FFD500', next = state === 'next';
+        const next = state === 'next', locked = state === 'locked', ink = '#1c1917', M = 7, TAIL = 9, ph = h - M - TAIL; // margin for the soft shadow, the pointer under the plate
         const tex = kit.canvasTexture(w, h, g => {
-          g.fillStyle = dark; const r = 13; // a marker plate, not a button
-          g.beginPath(); g.moveTo(r, 0); g.arcTo(w, 0, w, h, r); g.arcTo(w, h, 0, h, r); g.arcTo(0, h, 0, 0, r); g.arcTo(0, 0, w, 0, r); g.fill();
+          const plate = () => { const x0 = M, y0 = 3, x1 = w - M, y1 = y0 + ph - 3, r = ph / 2 - 2, c = w / 2; g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x1, y0, x1, y1, r); g.arcTo(x1, y1, x0, y1, r); g.lineTo(c + 10, y1); g.lineTo(c, y1 + TAIL); g.lineTo(c - 10, y1); g.arcTo(x0, y1, x0, y0, r); g.arcTo(x0, y0, x1, y0, r); g.closePath(); };
+          g.save(); g.shadowColor = 'rgba(28,25,23,.42)'; g.shadowBlur = 6; g.shadowOffsetY = 2; g.fillStyle = next ? '#FFD500' : locked ? '#F1ECE3' : '#ffffff'; plate(); g.fill(); g.restore();
+          const cy = 3 + (ph - 3) / 2;
           if (n) {
-            const cx = pad - 8 + R, cy = h / 2;
-            g.fillStyle = next ? yel : '#ffffff'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+            const cx = pad - 8 + R;
+            g.fillStyle = next ? ink : done ? '#078342' : locked ? '#625B53' : ink; g.beginPath(); g.arc(cx, cy, R - 3, 0, Math.PI * 2); g.fill();
             // the digit centred on its own ink box (font metrics would put it off the circle's centre)
-            g.fillStyle = ink; g.font = `800 30px Raleway, system-ui, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+            g.fillStyle = '#ffffff'; g.font = `800 25px Raleway, system-ui, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
             const dm = g.measureText(String(n));
             g.fillText(String(n), cx - (dm.actualBoundingBoxRight - dm.actualBoundingBoxLeft) / 2, cy + (dm.actualBoundingBoxAscent - dm.actualBoundingBoxDescent) / 2);
           }
-          g.font = font; g.fillStyle = '#ffffff'; g.textBaseline = 'middle'; g.fillText(text, x0, h / 2 + 2);
-          if (done) { const tx = x0 + tw + TG, cy = h / 2; g.strokeStyle = '#2fbf5f'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(tx + 2, cy + 1); g.lineTo(tx + 10, cy + 9); g.lineTo(tx + TW - 2, cy - 9); g.stroke(); }
+          g.font = font; g.fillStyle = locked ? '#625B53' : ink; g.textBaseline = 'middle'; g.fillText(text, x0, cy + 2);
+          if (done) { const tx = x0 + tw + TG; g.strokeStyle = '#078342'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(tx + 2, cy + 1); g.lineTo(tx + 10, cy + 9); g.lineTo(tx + TW - 2, cy - 9); g.stroke(); }
         }, { refont: false });
         return { tex, aspect: w / h };
       };
@@ -542,6 +555,14 @@
       blotches(g, w, h, r, 10, [40, 120], ['120,80,40', '240,210,170']);
       grain(g, w, h, 10, r);
     }),
+    // Furniture veneer: fine, nearly straight grain along u with a few darker bands. One image is about 1 m.
+    veneer: (color = '#8f5d38') => cachedTex('veneer:' + css(color), 1024, 1024, (g, w, h) => {
+      const r = rng(103); g.fillStyle = css(color); g.fillRect(0, 0, w, h);
+      for (let k = 0; k < 9; k++) { const y = r() * h, b = 24 + r() * 70, gr = g.createLinearGradient(0, y - b, 0, y + b), c = r() < 0.65 ? '50,26,10' : '255,226,180'; gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(0.5, `rgba(${c},${0.08 + r() * 0.1})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(0, y - b, w, b * 2); }
+      for (let k = 0; k < 420; k++) { const y = r() * h, d = (r() - 0.5) * 7; g.strokeStyle = r() < 0.72 ? `rgba(52,28,10,${0.05 + r() * 0.13})` : `rgba(255,232,196,${0.04 + r() * 0.09})`; g.lineWidth = 0.6 + r() * 1.5; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + d, w * 0.7, y - d, w, y); g.stroke(); }
+      for (let k = 0; k < 700; k++) { g.fillStyle = `rgba(40,20,8,${0.1 + r() * 0.16})`; g.fillRect(r() * w, r() * h, 6 + r() * 20, 1); }
+      grain(g, w, h, 6, r);
+    }),
     // Sheet vinyl with coloured chips (service rooms, corridors). One image is about 2 m.
     vinyl: (color = '#a7aeb0') => cachedTex('vinyl:' + css(color), 512, 512, (g, w, h) => {
       const r = rng(107);
@@ -551,6 +572,66 @@
       for (let k = 0; k < 3200; k++) { g.fillStyle = `rgba(${chips[Math.floor(r() * chips.length)]},${0.3 + r() * 0.4})`; g.fillRect(r() * w, r() * h, 1 + r() * 2.2, 1 + r() * 1.6); }
       grain(g, w, h, 10, r);
     }),
+    // Oak herringbone, 16 x 16 plank widths per image (about 2 m): every plank has its own tone and grain, a dark joint
+    // and a lit edge. Planks are 1 x 4 units; the pattern repeats every 8 units both ways.
+    herringbone: (color = '#c8935a') => cachedTex('herring:' + css(color), 1024, 1024, (g, w, h) => {
+      const r = rng(211), u = w / 16, n = 4;
+      g.fillStyle = shade(color, 0.55); g.fillRect(0, 0, w, h);
+      const plank = (x, y, pw, ph) => {
+        const along = pw > ph, tone = 0.91 + r() * 0.17, grainN = 9, seed = [...Array(grainN)].map(() => [r(), r(), 0.05 + r() * 0.13, r()]);
+        for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+          const X = x + ox, Y = y + oy; if (X > w || Y > h || X + pw < 0 || Y + ph < 0) continue;
+          g.save(); g.beginPath(); g.rect(X + 1, Y + 1, pw - 2, ph - 2); g.clip();
+          g.fillStyle = shade(color, tone); g.fillRect(X, Y, pw, ph);
+          for (const [a, b, al, c] of seed) {
+            g.strokeStyle = c < 0.7 ? `rgba(84,46,16,${al})` : `rgba(255,232,190,${al})`; g.lineWidth = 0.8 + b * 2.4; g.beginPath();
+            if (along) { const yy = Y + a * ph; g.moveTo(X, yy); g.bezierCurveTo(X + pw * 0.3, yy + (b - 0.5) * 9, X + pw * 0.7, yy - (b - 0.5) * 9, X + pw, yy + (c - 0.5) * 5); }
+            else { const xx = X + a * pw; g.moveTo(xx, Y); g.bezierCurveTo(xx + (b - 0.5) * 9, Y + ph * 0.3, xx - (b - 0.5) * 9, Y + ph * 0.7, xx + (c - 0.5) * 5, Y + ph); }
+            g.stroke();
+          }
+          if (seed[0][3] > 0.86) { const kx = X + pw * (0.25 + seed[1][0] * 0.5), ky = Y + ph * (0.3 + seed[2][0] * 0.4); g.fillStyle = 'rgba(70,36,12,.5)'; g.beginPath(); g.ellipse(kx, ky, along ? 7 : 4, along ? 4 : 7, 0, 0, Math.PI * 2); g.fill(); }
+          g.fillStyle = 'rgba(255,244,220,.28)'; g.fillRect(X + 1, Y + 1, pw - 2, 1.5); g.fillRect(X + 1, Y + 1, 1.5, ph - 2);
+          g.restore();
+        }
+      };
+      for (let k = 0; k < 16; k++) for (let m = 0; m < 2; m++) { const x = k + m * 8, y = k; plank(((x % 16) * u), y * u, n * u, u); plank((((x + n) % 16) * u), ((y + 1 - n + 16) % 16) * u, u, n * u); }
+      blotches(g, w, h, r, 12, [80, 240], ['90,50,20', '255,236,200']);
+    }),
+    // Tongue-and-groove boards (wainscot), 8 boards per image, painted.
+    boards: (color = '#a9cfe2') => cachedTex('boards:' + css(color), 512, 256, (g, w, h) => {
+      const r = rng(223), p = w / 8;
+      for (let i = 0; i < 8; i++) {
+        g.fillStyle = shade(color, 0.95 + r() * 0.08); g.fillRect(i * p, 0, p, h);
+        for (let k = 0; k < 7; k++) { const x = i * p + 5 + r() * (p - 10); g.strokeStyle = `rgba(0,0,0,${0.02 + r() * 0.03})`; g.lineWidth = 1 + r() * 2; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 4, h * 0.3, x - 4, h * 0.7, x, h); g.stroke(); }
+        g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(i * p, 0, 2.5, h); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(i * p + 2.5, 0, 2, h);
+      }
+      grain(g, w, h, 6, r);
+    }),
+    // Woven upholstery: a plain basket weave with a few lighter threads. One image is about 0.25 m.
+    weave: (color = '#2f7396') => cachedTex('weave:' + css(color), 256, 256, (g, w, h) => {
+      const r = rng(227), s = 8;
+      for (let y = 0; y < h; y += s) for (let x = 0; x < w; x += s) {
+        const over = (x / s + y / s) % 2 === 0; g.fillStyle = shade(color, (over ? 1.08 : 0.84) + (r() - 0.5) * 0.16); g.fillRect(x, y, s, s);
+        g.fillStyle = 'rgba(0,0,0,.16)'; if (over) g.fillRect(x, y + s - 1.5, s, 1.5); else g.fillRect(x + s - 1.5, y, 1.5, s);
+        g.fillStyle = 'rgba(255,255,255,.10)'; if (over) g.fillRect(x, y, s, 2); else g.fillRect(x, y, 2, s);
+      }
+      grain(g, w, h, 14, r);
+    }),
+    // A round braided rug seen from above (transparent outside the circle).
+    braided: (color = '#1E8FC2') => cachedTex('braid:' + css(color), 512, 512, (g, w, h) => {
+      const r = rng(229), c = w / 2, step = 15; g.clearRect(0, 0, w, h);
+      for (let R = c - 8, i = 0; R > 4; R -= step, i++) {
+        const cream = i === 1 || i === 4 || i === 5, base = cream ? '#f4ead3' : css(color), nSt = Math.max(6, Math.round(R * 2 * Math.PI / 17));
+        g.fillStyle = shade(base, 0.72); g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fill();
+        for (let k = 0; k < nSt; k++) { const a = (k + (i % 2) * 0.5) / nSt * Math.PI * 2; g.save(); g.translate(c + Math.cos(a) * (R - step / 2), c + Math.sin(a) * (R - step / 2)); g.rotate(a + Math.PI / 2 + 0.55); g.fillStyle = shade(base, 0.92 + r() * 0.2); g.beginPath(); g.ellipse(0, 0, 9.5, 5, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+      }
+    }),
+    // Plain drawing paper: fibres and a warm tone (the look of a station that is still locked).
+    drawingPaper: () => cachedTex('drawpaper', 256, 256, (g, w, h) => {
+      const r = rng(233); g.fillStyle = '#f6f1e6'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 420; i++) { const x = r() * w, y = r() * h, a = r() * Math.PI; g.strokeStyle = `rgba(120,100,70,${0.04 + r() * 0.08})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); g.stroke(); }
+      grain(g, w, h, 9, r);
+    }),
     // Cork pinboard.
     cork: () => cachedTex('cork', 256, 256, (g, w, h) => {
       const r = rng(109);
@@ -559,6 +640,35 @@
       grain(g, w, h, 12, r);
     }),
   });
+
+  // The robot the team steers in a zoom room (about 1.2 m tall, faces +z). pose(dt, { moving, cheer, still }) animates it.
+  kit.robot = () => {
+    const T = window.THREE, g = new T.Group(), body = new T.Group(), head = new T.Group(); g.add(body); body.add(head); head.position.y = 0.86;
+    const white = kit.mat(0xfaf8f2, { rough: 0.32 }), yel = kit.mat(0xffc800, { rough: 0.36 }), ink = kit.mat(0x26262b, { rough: 0.4 }), steel = kit.mat(0xc6cbd0, { rough: 0.3, metal: 0.8 }), red = kit.mat(0xe5322d, { rough: 0.3 });
+    kit.rbox(body, [0.42, 0.4, 0.32], [0, 0.44, 0], yel, 0.12); kit.rbox(body, [0.3, 0.05, 0.24], [0, 0.66, 0], ink, 0.02);
+    kit.rbox(body, [0.44, 0.05, 0.34], [0, 0.3, 0], ink, 0.02);
+    kit.rbox(head, [0.56, 0.42, 0.42], [0, 0.02, 0], white, 0.15); kit.rbox(head, [0.46, 0.28, 0.05], [0, 0.01, 0.195], ink, 0.024);
+    for (const x of [-1, 1]) { const e = kit.cyl(head, 0.07, 0.06, [x * 0.29, 0.02, 0], steel); e.rotation.z = Math.PI / 2; }
+    const glow = new T.MeshBasicMaterial({ color: 0x86f3ff, toneMapped: false }), eyes = [-0.1, 0.1].map(x => { const e = new T.Mesh(new T.CapsuleGeometry(0.026, 0.04, 4, 12), glow); e.position.set(x, 0.035, 0.222); e.scale.z = 0.25; head.add(e); return e; });
+    const smile = new T.Mesh(new T.TorusGeometry(0.045, 0.009, 8, 20, Math.PI), glow); smile.position.set(0, -0.035, 0.222); smile.rotation.z = Math.PI; head.add(smile);
+    kit.cyl(head, 0.013, 0.12, [0, 0.28, 0], steel); const ball = new T.Mesh(new T.SphereGeometry(0.05, 18, 14), red); ball.position.y = 0.36; ball.castShadow = true; head.add(ball);
+    // the badge and a clipboard in the left hand
+    const badge = kit.plane(body, [0.15, 0.1], [0.08, 0.5, 0.162], [0, 0, 0], kit.mat(0xffffff, { map: kit.canvasTexture(192, 128, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f5f9e'; c.fillRect(0, 0, w, 40); c.fillStyle = '#ffd500'; c.beginPath(); c.ellipse(w / 2, 20, 56, 15, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#1c1917'; c.textAlign = 'center'; c.font = '800 22px Raleway, system-ui'; c.fillText('RYBEX', w / 2, 28); c.font = '800 40px Raleway, system-ui'; c.fillText('R-01', w / 2, 96); }), rough: 0.4 })); badge.castShadow = false;
+    const limb = (x, y, h, mat, foot) => { const p = new T.Group(); p.position.set(x, y, 0); body.add(p); kit.rbox(p, [foot ? 0.13 : 0.1, h, foot ? 0.14 : 0.12], [0, -h / 2, 0], mat, 0.045); if (foot) kit.rbox(p, [0.16, 0.08, 0.23], [0, -h + 0.02, 0.03], ink, 0.035); else kit.rbox(p, [0.12, 0.09, 0.14], [0, -h, 0], ink, 0.04); return p; };
+    const legs = [-0.11, 0.11].map(x => limb(x, 0.27, 0.23, steel, true)), arms = [-0.265, 0.265].map(x => limb(x, 0.58, 0.24, white, false));
+    const clip = new T.Group(); clip.position.set(0.02, -0.25, 0.11); clip.rotation.set(-1.15, 0, 0.12); arms[1].add(clip);
+    kit.box(clip, [0.19, 0.012, 0.25], [0, 0, 0], kit.mat(0x9a6233, { rough: 0.6 })); kit.box(clip, [0.165, 0.004, 0.21], [0, 0.008, 0.01], kit.mat(0xfdfcf7, { rough: 0.85 })); kit.box(clip, [0.07, 0.016, 0.03], [0, 0.012, -0.105], steel);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    let t = 0, sw = 0, blink = 2.4;
+    return { group: g, pose(dt, { moving = false, cheer = 0, still = false } = {}) {
+      if (still) { arms[1].rotation.x = -0.75; return; }
+      t += dt; sw += ((moving ? 1 : 0) - sw) * Math.min(1, dt * 9); blink -= dt; if (blink < 0) blink = 2.2 + (t * 7.3 % 1) * 2.6;
+      const k = Math.sin(t * 13) * sw, up = Math.min(1, cheer * 2.2);
+      legs[0].rotation.x = k * 0.75; legs[1].rotation.x = -k * 0.75; arms[0].rotation.x = -k * 0.7 - up * 2.7; arms[1].rotation.x = -0.75 - up * 1.9; arms[0].rotation.z = -up * 0.25;
+      body.position.y = Math.abs(Math.cos(t * 13)) * 0.035 * sw + Math.abs(Math.sin(cheer * 9.4)) * 0.32 * up; body.rotation.z = Math.sin(t * 13) * 0.045 * sw;
+      head.rotation.y = Math.sin(t * 0.9) * 0.16 * (1 - sw); head.position.y = 0.86 + Math.sin(t * 2.1) * 0.008; eyes.forEach(e => { e.scale.y = blink < 0.12 ? 0.12 : 1; });
+    } };
+  };
 
   // Local placement helper for props: a point (lx, y, lz) in a frame at (x, z) turned rotY.
   const frameAt = (x, z, rotY) => { const c = Math.cos(rotY), s = Math.sin(rotY); return (lx, y, lz) => [x + lx * c + lz * s, y, z - lx * s + lz * c]; };
@@ -1024,6 +1134,7 @@
     // has Back (previous station) and Next (enabled only when this station is done; otherwise the missing step is named).
     let finishGo = null, subNext = null, subBack = null, subGo = null;
     function progressGate() {
+      const states = {};
       const fr = frontier(), g = gateNow, todoOf = s => (g.stations[s] && tr(g.stations[s].todo)) || doOf(s);
       for (const s of STATIONS) {
         const st = gDone(s) ? 'done' : s === fr ? 'next' : 'locked', b = btns[s];
@@ -1031,8 +1142,10 @@
         b.disabled = st === 'locked'; b.setAttribute('aria-disabled', String(st === 'locked')); b.title = st === 'locked' && fr ? L.locked + `${numOf(fr)}. ${titleOf(fr)}` : '';
         b.querySelector('.room-btn-state').textContent = st === 'done' ? ` (${G.seen})` : st === 'next' ? ` (${G.nextMark})` : ` (${L.locked.replace(/: $/, '')})`;
         const tag = g.tags && g.tags[s], tagEl = b.querySelector('.room-tag'); tagEl.textContent = tag || ''; tagEl.hidden = !tag;
-        const lab = g3 && g3.byKey[s] && g3.byKey[s].lab; if (lab && lab.userData.setState) lab.userData.setState(st === 'locked' ? '' : st);
+        const lab = g3 && g3.byKey[s] && g3.byKey[s].lab; if (lab && lab.userData.setState) lab.userData.setState(st);
+        states[s] = st;
       }
+      if (g3 && g3.setStates) g3.setStates(states);
       guideTo = fr; rootEl.dataset.roomNext = fr || 'none';
       guideText.textContent = plainWorkshop && fr === 'brief' ? G.step(1, N) + (lang === 'en' ? ': Open the manager’s note to enter your class code.' : ': Otwórzcie notatkę kierownika, żeby wpisać kod zajęć.') : fr ? `${G.step(numOf(fr), N)} · ${titleOf(fr)}: ${todoOf(fr)}` : (g.finish && tr(g.finish.text)) || G.done;
       guideBtn.hidden = !fr && !(g.finish && g.finish.go); guideBtn.textContent = fr ? `${G.go}: ${numOf(fr)}. ${titleOf(fr)} \u2192` : (g.finish ? `${tr(g.finish.label)} \u2192` : '');
@@ -1099,6 +1212,7 @@
       panel.hidden = true; hint.classList.remove('is-gone');
       for (const k of STATIONS) { slots[k].hidden = true; btns[k].setAttribute('aria-pressed', 'false'); }
       if (focusBack) btns[was].focus({ preventScroll: true });
+      if (g3 && g3.zoom) g3.glideHome();
       if (onClose) onClose();
     }
     function step(d) { if (station === 'none') return; const s = STATIONS[(STATIONS.indexOf(station) + d + STATIONS.length) % STATIONS.length]; open(s); }
@@ -1168,6 +1282,7 @@
       const lon = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); local.off.push(() => t.removeEventListener(ev, fn, o)); };
       const canvas = local.canvas = el('canvas', { class: 'room-canvas', tabindex: '-1', role: 'img', 'aria-label': L.canvas });
       const renderer = local.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      if (spec.zoom) rootEl.classList.add('is-zoom');
       const api = { byKey: {}, glideTo: () => 0, dispose: () => {}, setData: d => { if (spec.setData) { try { spec.setData(d); } catch (err) { console.warn('Rooms: room setData failed', err); } } } };
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PR_MAX));
       renderer.outputColorSpace = T.SRGBColorSpace;
@@ -1178,7 +1293,8 @@
 
       renderer.toneMappingExposure = spec.exposure || 1.25;
       const scene = new T.Scene();
-      scene.background = new T.Color(spec.background != null ? spec.background : 0xdfe3e6);
+      const Z = spec.zoom || null;
+      scene.background = spec.backdrop || new T.Color(spec.background != null ? spec.background : 0xdfe3e6);
       if (spec.fog) scene.fog = new T.Fog(spec.fog.color, spec.fog.near, spec.fog.far);
       scene.add(spec.scene);
       const b = spec.bounds, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, span = Math.max(b.x1 - b.x0, b.z1 - b.z0);
@@ -1192,10 +1308,10 @@
         scene.add(sun, sun.target);
       }
 
-      const camera = new T.PerspectiveCamera(60, 1, 0.05, 80);
+      const camera = new T.PerspectiveCamera(Z ? Z.fov : 60, 1, Z ? 4 : 0.05, Z ? 120 : 80);
       camera.rotation.order = 'YXZ';
       const pos = new T.Vector3(...spec.spawn.pos); let yaw = spec.spawn.yaw || 0, pitch = 0;
-      const apply = () => { camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); };
+      const apply = () => { if (Z) return; camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); };
       apply();
 
       // Stations: own glow material per mesh, floating label, key lookup from any hit object.
@@ -1254,13 +1370,13 @@
         if (dz && !blocked(pos.x, pos.z + dz)) { pos.z += dz; moved = true; }
         return moved;
       };
-      for (const k of STATIONS) { const st = api.byKey[k]; if (st && st.view && blocked(st.view.pos[0], st.view.pos[2])) console.warn(`Rooms: "${track}" station "${k}" view position is blocked by a collider or the walls.`); }
+      for (const k of STATIONS) { const st = api.byKey[k]; if (st && st.view && (Z ? blocked(...st.spot) : blocked(st.view.pos[0], st.view.pos[2]))) console.warn(`Rooms: "${track}" station "${k}" view position is blocked by a collider or the walls.`); }
       const keys = new Set();
       const MOVE = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
       lon(window, 'keydown', e => {
         const k = MOVE[e.key.toLowerCase()];
         if (!k || e.ctrlKey || e.metaKey || e.altKey || editable(e.target) || panel.contains(e.target) || (e.target !== document.body && !rootEl.contains(e.target) && e.target !== document.documentElement)) return;
-        e.preventDefault(); keys.add(k); glide = null; clearTimeout(pendingOpen); rootEl.classList.add('room-walked');
+        e.preventDefault(); keys.add(k); glide = null; if (Z) { path = null; if (station === 'none') api.glideHome(); } clearTimeout(pendingOpen); rootEl.classList.add('room-walked');
       });
       lon(window, 'keyup', e => { const k = MOVE[e.key.toLowerCase()]; if (k) keys.delete(k); });
       lon(window, 'blur', () => keys.clear());
@@ -1284,10 +1400,171 @@
         glide = { type: 'view', t0: performance.now(), dur, from: pos.clone(), to, y0: yaw, dy: angDiff(yaw, spec.spawn.yaw || 0), p0: pitch, p1: 0 };
         if (!dur) finishGlide(); return Math.round(dur * 1000);
       };
+      // ---- zoom rooms: the overview camera, the robot, its paths, and the look of locked stations ----
+      let drag = null, hover = null; // the pointer (see below)
+      let path = null, shot = null, zaz = Z ? Z.az : 0, zel = Z ? Z.el : 0, cheer = 0, bot = null, setLooks = () => {}, celebrate = () => {}, zTick = () => {};
+      if (Z) {
+        api.zoom = true; pos.y = EYE;
+        // A* on a 0.2 m grid, then straightened; null when there is no way through.
+        const G = 0.2, nx = Math.ceil((b.x1 - b.x0) / G), nz = Math.ceil((b.z1 - b.z0) / G);
+        const clear = (a, c) => { const n = Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / 0.08); for (let i = 1; i < n; i++) if (blocked(a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n)) return false; return true; };
+        const free = new Uint8Array(nx * nz); for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) free[z * nx + x] = blocked(b.x0 + x * G, b.z0 + z * G) ? 0 : 1;
+        const cell = p => { let best = -1, d = Infinity; for (let i = 0; i < free.length; i++) if (free[i]) { const e = Math.hypot(b.x0 + (i % nx) * G - p[0], b.z0 + (i / nx | 0) * G - p[1]); if (e < d) { d = e; best = i; } } return best; };
+        // Only floor that can be reached from the start counts: no pockets behind furniture.
+        { const seen = new Uint8Array(nx * nz), todo = [cell([pos.x, pos.z])]; seen[todo[0]] = 1;
+          while (todo.length) { const i = todo.pop(), x = i % nx, z = i / nx | 0; for (const [X, Y] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) { const k = Y * nx + X; if (X >= 0 && Y >= 0 && X < nx && Y < nz && free[k] && !seen[k]) { seen[k] = 1; todo.push(k); } } }
+          free.set(seen); }
+        const nearest = c => { const i = cell(c), q = [b.x0 + (i % nx) * G, b.z0 + (i / nx | 0) * G]; return !blocked(...c) && clear(c, q) ? c : q; };
+        const route = (a, c) => {
+          if (clear(a, c)) return [c];
+          const s0 = cell(a), e0 = cell(c), cost = new Float32Array(nx * nz).fill(Infinity), est = new Float32Array(nx * nz), from = new Int32Array(nx * nz).fill(-1), queue = [s0], h = i => Math.hypot(i % nx - e0 % nx, (i / nx | 0) - (e0 / nx | 0));
+          cost[s0] = 0; est[s0] = h(s0);
+          while (queue.length) {
+            let k = 0; for (let i = 1; i < queue.length; i++) if (est[queue[i]] < est[queue[k]]) k = i;
+            const cur = queue.splice(k, 1)[0]; if (cur === e0) break; const x = cur % nx, z = cur / nx | 0;
+            for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+              const X = x + dx, Y = z + dz, i = Y * nx + X; if ((!dx && !dz) || X < 0 || Y < 0 || X >= nx || Y >= nz || !free[i]) continue;
+              const q = cost[cur] + Math.hypot(dx, dz); if (q < cost[i]) { if (cost[i] === Infinity) queue.push(i); cost[i] = q; est[i] = q + h(i); from[i] = cur; }
+            }
+          }
+          if (s0 !== e0 && from[e0] < 0) return null;
+          const p = [c]; for (let i = e0; i >= 0 && i !== s0; i = from[i]) p.unshift([b.x0 + (i % nx) * G, b.z0 + (i / nx | 0) * G]);
+          const out = []; let cur = a, i = 0; while (i < p.length) { let j = p.length - 1; while (j > i && !clear(cur, p[j])) j--; cur = p[j]; out.push(cur); i = j + 1; } return out;
+        };
+        const lenOf = (a, p) => { let l = 0; for (const c of p) { l += Math.hypot(c[0] - a[0], c[1] - a[1]); a = c; } return l; };
+        api.walkTo = (x, z, secs, face) => { const p = route([pos.x, pos.z], nearest([x, z])); if (!p) return false; path = { p, face, v: secs ? Math.max(2.6, lenOf([pos.x, pos.z], p) / secs) : 3 }; return true; };
+
+        bot = kit.robot(); bot.group.scale.setScalar(1.05); scene.add(bot.group); bot.group.position.set(pos.x, 0, pos.z); bot.group.rotation.y = Z.az;
+        // The way to the next station: a row of dots on the floor and a ring where the robot will stop.
+        const dots = new T.InstancedMesh(new T.CircleGeometry(0.055, 18).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false }), 48), m4 = new T.Matrix4();
+        dots.count = 0; dots.frustumCulled = false; dots.renderOrder = 4; scene.add(dots);
+        const ring = new T.Mesh(new T.RingGeometry(0.4, 0.5, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd500, transparent: true, opacity: 0.95, depthWrite: false })); ring.visible = false; ring.renderOrder = 4; scene.add(ring);
+        let states = null, target = null, dirty = true;
+        const drawDots = () => {
+          dirty = false; const st = target && api.byKey[target]; let n = 0; ring.visible = !!st;
+          if (st) { ring.position.set(st.spot[0], 0.034, st.spot[1]); const p = route([pos.x, pos.z], st.spot) || []; let a = [pos.x, pos.z], left = 0.75; for (const c of p) { const l = Math.hypot(c[0] - a[0], c[1] - a[1]); let d = left; for (; d < l && n < 48; d += 0.36) dots.setMatrixAt(n++, m4.makeTranslation(a[0] + (c[0] - a[0]) * d / l, 0.03, a[1] + (c[1] - a[1]) * d / l)); left = d - l; a = c; } }
+          dots.count = n; dots.instanceMatrix.needsUpdate = true;
+        };
+
+        // Locked = drawing paper. The real materials wait next to the mesh and come back when the station opens.
+        const blank = new T.MeshStandardMaterial({ color: 0xffffff, map: kit.tile(tex.drawingPaper(), 1), roughness: 0.95 }), looks = {};
+        for (const k of STATIONS) { const st = api.byKey[k]; if (!st) continue; const list = []; for (const m of st.meshes || []) m.traverse(o => { if (o.isMesh) list.push({ o, m: o.material, ic: o.instanceColor || null, vis: o.visible }); }); looks[k] = { list, locked: false, pop: 0 }; }
+        const setLook = (k, locked) => {
+          const L = looks[k]; if (!L || L.locked === locked) return false; L.locked = locked;
+          for (const it of L.list) { const see = [].concat(it.m).some(m => m.transparent); it.o.material = locked ? blank : it.m; if (it.ic) it.o.instanceColor = locked ? null : it.ic; it.o.visible = it.vis && !(locked && see); }
+          return true;
+        };
+        local.off.push(() => { for (const k in looks) setLook(k, false); blank.map.dispose(); blank.dispose(); });
+
+        // Paper confetti over a station that has just been finished.
+        const N = 70, bits = new T.InstancedMesh(new T.PlaneGeometry(0.09, 0.06), new T.MeshBasicMaterial({ side: T.DoubleSide }), N), fly = [], O = new T.Object3D(), COL = [0xffd500, 0x1e8fc2, 0x00a651, 0xe5322d, 0x7a5ac2, 0xffffff]; let flyT = 9;
+        for (let i = 0; i < N; i++) bits.setColorAt(i, new T.Color(COL[i % COL.length])); bits.visible = false; bits.frustumCulled = false; scene.add(bits);
+        celebrate = k => { const st = api.byKey[k]; if (reducedMotion || !st) return; const r = kit.rng(STATIONS.indexOf(k) + 5); fly.length = 0; for (let i = 0; i < N; i++) { const a = r() * 6.28, v = 0.5 + r() * 1.6; fly.push({ p: [st.anchor[0], st.anchor[1] + 0.4, st.anchor[2]], v: [Math.cos(a) * v, 2.4 + r() * 2.4, Math.sin(a) * v], r: r() * 6 }); } flyT = 0; cheer = 1; bits.visible = true; };
+
+        // Changes made while a panel is open wait until the whole room is back in the picture, so the team sees them.
+        let shownStates = null;
+        const flush = () => {
+          if (!states) return; const first = !shownStates;
+          for (const k of STATIONS) { if (setLook(k, states[k] === 'locked') && !first && states[k] !== 'locked' && !reducedMotion) looks[k].pop = 1; if (!first && states[k] === 'done' && shownStates[k] !== 'done') celebrate(k); }
+          shownStates = { ...states }; target = STATIONS.find(k => states[k] === 'next') || null; dirty = true;
+          if (spec.onProgress) { try { spec.onProgress(shownStates); } catch (err) { console.warn('Rooms: room onProgress failed', err); } }
+        };
+        api.setStates = st => { states = { ...st }; if (!shownStates || (station === 'none' && !shot)) flush(); };
+
+        // Camera: two kinds of pose (the overview, a station's own view); a shot flies from the present one to the next.
+        const oP = new T.Vector3(), oT = new T.Vector3(), oQ = new T.Quaternion(), rig = new T.PerspectiveCamera(); let at = null;
+        const poseOf = k => {
+          if (k) { const v = api.byKey[k].view; rig.position.set(...v.pos); rig.lookAt(...v.target); oP.copy(rig.position); oQ.copy(rig.quaternion); return v.fov || 50; }
+          const fov = Z.fov + (IN.fov - Z.fov) * zi, out = 1 - zi, el = Math.max(0.06, zel + (IN.el - Z.el) * zi * zi);
+          oT.set(ctr.x + (pos.x - Z.home[0]) * 0.06 * out, ctr.y + (camera.aspect < 0.8 ? 1.3 * out : 0), ctr.z + (pos.z - Z.home[2]) * 0.06 * out);
+          const dx = Math.sin(zaz) * Math.cos(el), dy = Math.sin(el), dz = Math.cos(zaz) * Math.cos(el), far = spanAt(zi) / 2 / Math.tan(fov * Math.PI / 360);
+          // Inside the room a wall or a tall piece of furniture between the camera and what it looks at pulls the camera closer.
+          let d = far; if (zi > 0.05) for (let t = 0.3; t < far; t += 0.08) if (solid(oT.x + dx * t, oT.y + dy * t, oT.z + dz * t)) { d = Math.max(0.9, t - 0.2); break; }
+          cut = d < cut * far ? d / far : Math.min(1, cut + 0.03 * (d / far - cut) + (d >= far ? 0.004 : 0)); if (reducedMotion || zi <= 0.05) cut = d / far;
+          d = far * cut; rig.position.set(oT.x + dx * d, oT.y + dy * d, oT.z + dz * d); rig.lookAt(oT); oP.copy(rig.position); oQ.copy(rig.quaternion); return fov;
+        };
+        // How deep the team has gone into the room: zoomTo is where they steer (0 = the whole room, 1 = next to the robot
+        // or the thing they pointed at), zi is where the camera is. spanAt = metres of room in the picture's height.
+        const IN = Object.assign({ fov: 50, h: 3, el: 0.24, y: 1.05 }, Z.inside), HOME = new T.Vector3(...Z.home), ctr = HOME.clone(), aim = new T.Vector3(), tall = Z.tall || [];
+        let zoomTo = 0, zi = 0, follow = true, cut = 1;
+        const spanAt = z => { const a = Math.max(Z.fit[1], Z.fit[0] / camera.aspect), c = Math.min(4.6, Math.max(IN.h, 2.6 / camera.aspect)); return a * Math.pow(c / a, z); };
+        const solid = (x, y, z) => { if (y < wallH + 0.1 && (x < b.x0 + 0.12 && x > b.x0 - 0.4 || z < b.z0 + 0.12 && z > b.z0 - 0.4)) return true; for (const [x0, z0, x1, z1, h] of tall) if (y < h && x > x0 && x < x1 && z > z0 && z < z1) return true; return false; }, wallH = Z.wall || 2.7;
+        // by > 0 goes in. (cx, cy) = the pointer: the camera heads for what lies under it; without it, for the robot.
+        const zoomBy = (by, cx, cy) => {
+          const to = Math.max(0, Math.min(1, zoomTo + by)); if (to === zoomTo) return false; zoomTo = to; rootEl.classList.toggle('is-inside', to > 0.02); clearTimeout(pendingOpen); paintZoom();
+          if (cx == null) { if (by > 0) follow = true; return true; }
+          if (by > 0) {
+            const hit = cast(cx, cy), fl = ray.ray.intersectPlane(floor, hitP) ? ray.ray.origin.distanceTo(hitP) : Infinity, t = Math.min(hit.dist, fl); follow = false;
+            if (t < 60) { ray.ray.at(t, aim); aim.x = Math.max(b.x0 + 0.5, Math.min(b.x1 - 0.5, aim.x)); aim.z = Math.max(b.z0 + 0.5, Math.min(b.z1 - 0.5, aim.z)); aim.y = Math.max(0.9, Math.min(1.5, aim.y)); }
+          }
+          return true;
+        };
+        const zoomStep = (dt, going) => {
+          const was = zi, lim = Z.orbit + (Math.PI - Z.orbit) * zi * zi * zi; zi = reducedMotion ? zoomTo : zi + (zoomTo - zi) * Math.min(1, dt * 7); if (Math.abs(zoomTo - zi) < 0.0008) zi = zoomTo;
+          zaz = Z.az + Math.max(-lim, Math.min(lim, angDiff(Z.az, zaz)));
+          if (going && zi > 0.02) follow = true;
+          if (zi < was) { ctr.sub(HOME).multiplyScalar(was ? zi / was : 0).add(HOME); }
+          else if (zi > was && !follow) { const q = spanAt(zi) / spanAt(was); ctr.sub(aim).multiplyScalar(q).add(aim).lerp(aim, Math.min(1, (zi - was) * 1.6)); }
+          if (follow && zi > 0) { const w = Math.min(1, zi / 0.35); aim.set(pos.x, IN.y, pos.z).sub(HOME).multiplyScalar(w).add(HOME); ctr.lerp(aim, reducedMotion ? 1 : Math.min(1, dt * 5)); }
+        };
+        const zoomBox = el('div', { class: 'room-zoom', role: 'group', 'aria-label': baseGuide.zoomBar }), zBtn = (t, title, go) => { const x = el('button', { type: 'button', title, 'aria-label': title }, t); lon(x, 'click', go); zoomBox.append(x); return x; };
+        const zPlus = zBtn('+', baseGuide.zoomIn, () => zoomBy(0.25)), zMinus = zBtn('\u2212', baseGuide.zoomOut, () => zoomBy(-0.25)), zAll = zBtn(baseGuide.zoomAll, baseGuide.zoomAll, () => zoomBy(-1)); zAll.className = 'room-zoom-all'; rootEl.append(zoomBox);
+        const paintZoom = () => { zPlus.disabled = zoomTo >= 1; zMinus.disabled = zAll.disabled = zoomTo <= 0; }; paintZoom();
+        local.off.push(() => zoomBox.remove());
+        // At either end the wheel scrolls the page again, but not in the same sweep that got there.
+        let wheelAt = 0;
+        lon(canvas, 'wheel', e => {
+          if (station !== 'none' || shot || at) return; const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), used = zoomBy(-Math.max(-160, Math.min(160, px)) * (e.ctrlKey ? 0.008 : 0.0013), e.clientX, e.clientY), t = performance.now();
+          if (used || t - wheelAt < 350) { e.preventDefault(); wheelAt = t; }
+        }, { passive: false });
+        lon(window, 'keydown', e => {
+          const by = e.key === '+' || e.key === '=' ? 0.25 : e.key === '-' || e.key === '_' ? -0.25 : 0;
+          if (!by || station !== 'none' || e.ctrlKey || e.metaKey || e.altKey || editable(e.target) || (e.target !== document.body && !rootEl.contains(e.target))) return; e.preventDefault(); zoomBy(by);
+        });
+        // Two fingers: pinch.
+        const fingers = new Map(); let gap = 0;
+        const spread = () => { const [p1, p2] = [...fingers.values()]; return Math.hypot(p1[0] - p2[0], p1[1] - p2[1]); };
+        lon(canvas, 'pointerdown', e => { if (e.pointerType !== 'touch') return; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 2) { gap = spread(); drag = null; } });
+        lon(canvas, 'pointermove', e => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size !== 2 || station !== 'none' || at) return; drag = null; const n = spread(); if (gap > 10 && n > 10) { const [p1, p2] = [...fingers.values()]; zoomBy(Math.log(n / gap) / Math.log(spanAt(0) / spanAt(1)), (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2); } gap = n; });
+        for (const t of ['pointerup', 'pointercancel']) lon(canvas, t, e => { fingers.delete(e.pointerId); });
+        api.zoomLevel = () => zi;
+        const fly2 = (k, dur) => { if (at === k && !shot) return; at = k; rootEl.classList.toggle('is-away', !!k); shot = dur ? { t0: performance.now(), dur, p: camera.position.clone(), q: camera.quaternion.clone(), f: camera.fov } : null; };
+        api.glideTo = k => {
+          const st = api.byKey[k]; if (!st) return 0;
+          if (states && states[k] !== 'locked') setLook(k, false);
+          const face = Math.atan2(st.anchor[0] - st.spot[0], st.anchor[2] - st.spot[1]), dur = reducedMotion ? 0 : 1.35; glide = null;
+          if (!dur || !api.walkTo(...st.spot, 1.1, face)) { pos.x = st.spot[0]; pos.z = st.spot[1]; path = null; bot.group.rotation.y = face; dirty = true; }
+          fly2(k, dur); return dur ? Math.round(dur * 1000) + 1000 : 0; // a second at the station to look around before its panel opens
+        };
+        api.glideHome = () => { const dur = reducedMotion ? 0 : 1.05; if (at && zoomTo && states && shownStates && STATIONS.some(k => states[k] !== shownStates[k])) { zoomTo = zi = 0; ctr.copy(HOME); rootEl.classList.remove('is-inside'); paintZoom(); } if (at) fly2(null, dur); if (!dur) flush(); return Math.round(dur * 1000); };
+        api.atHome = () => !at;
+        zTick = (dt, now, moved) => {
+          const px = bot.group.position.x, pz = bot.group.position.z; let face = null;
+          if (path) {
+            let step = path.v * dt; while (path && step > 0) { const [x, z] = path.p[0], dx = x - pos.x, dz = z - pos.z, l = Math.hypot(dx, dz); if (l > 0.001) face = Math.atan2(dx, dz); if (l <= step) { pos.x = x; pos.z = z; step -= l; path.p.shift(); if (!path.p.length) { if (path.face != null) bot.face = path.face; path = null; } } else { pos.x += dx / l * step; pos.z += dz / l * step; step = 0; } }
+          } else if (moved) face = Math.atan2(pos.x - px, pos.z - pz);
+          const go = Math.hypot(pos.x - px, pos.z - pz) > 1e-4; if (go && face != null && path) bot.face = face; else if (go && face != null && !path && moved) bot.face = face;
+          bot.group.position.set(pos.x, 0, pos.z);
+          if (bot.face != null) { let d = (bot.face - bot.group.rotation.y) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; bot.group.rotation.y += d * Math.min(1, dt * 11); }
+          cheer = Math.max(0, cheer - dt * 0.75); bot.pose(dt, { moving: go, cheer, still: reducedMotion });
+          bot.steps = go ? (bot.steps || 0) + 1 : 0; if (dirty || bot.steps % 14 === 13) drawDots(); else if (!go && bot.was) drawDots(); bot.was = go;
+          const home = !at; dots.visible = home; ring.visible = home && !!target; if (!reducedMotion) { const s = 1 + Math.sin(clock * 3.6) * 0.09; ring.scale.set(s, 1, s); }
+          if (!at) zoomStep(dt, go);
+          const fov = poseOf(at);
+          if (shot) {
+            const k = Math.min(1, (now - shot.t0) / 1000 / shot.dur), e = k * k * k * (k * (k * 6 - 15) + 10);
+            camera.position.lerpVectors(shot.p, oP, e); camera.quaternion.copy(shot.q).slerp(oQ, e); camera.fov = shot.f + (fov - shot.f) * e; if (k >= 1) { shot = null; if (!at) flush(); }
+          } else { camera.position.copy(oP); camera.quaternion.copy(oQ); camera.fov = fov; }
+          // Backed against a wall the camera would sit in the robot's head: then the team sees through its eyes instead.
+          { const l = Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z); bot.group.visible = !!at || !!shot || zi < 0.3 || l > (bot.group.visible ? 1.35 : 1.6); }
+          camera.near = at || shot ? 0.12 : Math.max(0.12, 4 * Math.pow(1 - zi, 3)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+          for (const k in looks) { const L = looks[k]; if (L.pop > 0) { L.pop = Math.max(0, L.pop - dt * 1.6); const s = 1 + Math.sin(L.pop * Math.PI * 2) * 0.05 * L.pop; for (const m of api.byKey[k].meshes) m.scale.setScalar(s); } }
+          if (flyT < 2.4) { flyT += dt; fly.forEach((f, i) => { f.v[1] -= 5.2 * dt; for (let j = 0; j < 3; j++) f.p[j] += f.v[j] * dt * (j === 1 ? 1 : 0.85); O.position.set(f.p[0], Math.max(0.03, f.p[1]), f.p[2]); O.rotation.set(f.r + flyT * 7, f.r + flyT * 4, 0); O.updateMatrix(); bits.setMatrixAt(i, O.matrix); }); bits.instanceMatrix.needsUpdate = true; } else bits.visible = false;
+        };
+      }
       function finishGlide() { if (glide && glide.type === 'view') { pos.copy(glide.to); yaw = glide.y0 + glide.dy; pitch = glide.p1; } glide = null; apply(); }
 
       // ---- pointer: drag to look, click to pick ----
-      let drag = null, hover = null;
       const ray = new T.Raycaster(), ndc = new T.Vector2(), floor = new T.Plane(new T.Vector3(0, 1, 0), 0), hitP = new T.Vector3();
       ray.camera = camera;
       const cast = (cx, cy) => {
@@ -1302,7 +1579,8 @@
       lon(canvas, 'pointermove', e => {
         if (drag && e.pointerId === drag.id) {
           if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) drag.moved = true;
-          if (drag.moved) { yaw -= (e.clientX - drag.x) * LOOK_RATE; pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch - (e.clientY - drag.y) * LOOK_RATE)); if (glide && glide.type === 'view') glide = null; clearTimeout(pendingOpen); rootEl.classList.add('room-walked'); }
+          if (drag.moved && Z) { if (station === 'none') { api.glideHome(); zaz -= (e.clientX - drag.x) * (0.004 + 0.002 * api.zoomLevel()); zel = Math.max(Z.el - 0.2, Math.min(Z.el + 0.25 + 0.4 * api.zoomLevel(), zel + (e.clientY - drag.y) * 0.003)); clearTimeout(pendingOpen); rootEl.classList.add('room-walked'); } }
+          else if (drag.moved) { yaw -= (e.clientX - drag.x) * LOOK_RATE; pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch - (e.clientY - drag.y) * LOOK_RATE)); if (glide && glide.type === 'view') glide = null; clearTimeout(pendingOpen); rootEl.classList.add('room-walked'); }
           drag.x = e.clientX; drag.y = e.clientY; return;
         }
         if (e.pointerType === 'mouse') { const h = cast(e.clientX, e.clientY).key || null; if (h !== hover) { hover = h; canvas.style.cursor = h ? 'pointer' : ''; } }
@@ -1313,9 +1591,11 @@
         if (d.moved || e.type === 'pointercancel' || performance.now() - d.t > 600) return;
         const hit = cast(e.clientX, e.clientY);
         if (hit.key) { visit(hit.key); return; }
-        if (ray.ray.intersectPlane(floor, hitP) && ray.ray.origin.distanceTo(hitP) <= hit.dist + 0.05) {
+        // In a zoom room a click on furniture also counts: the robot goes to the nearest free spot.
+        if (ray.ray.intersectPlane(floor, hitP) && (Z ? hitP.x > b.x0 - 0.8 && hitP.x < b.x1 + 0.8 && hitP.z > b.z0 - 0.8 && hitP.z < b.z1 + 0.8 : ray.ray.origin.distanceTo(hitP) <= hit.dist + 0.05)) {
           const tx = Math.max(b.x0 + RADIUS, Math.min(b.x1 - RADIUS, hitP.x)), tz = Math.max(b.z0 + RADIUS, Math.min(b.z1 - RADIUS, hitP.z));
-          glide = { type: 'walk', tx, tz }; clearTimeout(pendingOpen); rootEl.classList.add('room-walked');
+          if (Z) { if (station === 'none') { api.glideHome(); api.walkTo(tx, tz); } } else glide = { type: 'walk', tx, tz };
+          clearTimeout(pendingOpen); rootEl.classList.add('room-walked');
         }
       };
       lon(canvas, 'pointerup', endDrag); lon(canvas, 'pointercancel', endDrag);
@@ -1329,7 +1609,7 @@
         renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
       };
       resize();
-      if (window.ResizeObserver) { const ro = new ResizeObserver(resize); ro.observe(rootEl); local.off.push(() => ro.disconnect()); } else lon(window, 'resize', resize);
+      if (window.ResizeObserver) { const bar = rootEl.querySelector('.room-toolbar'), ro = new ResizeObserver(() => { resize(); if (bar) rootEl.style.setProperty('--room-bar-h', bar.offsetHeight + 'px'); }); ro.observe(rootEl); if (bar) ro.observe(bar); local.off.push(() => ro.disconnect()); } else lon(window, 'resize', resize);
 
       // ---- loop ----
       let last = performance.now(), clock = 0, tickBroken = false;
@@ -1339,16 +1619,16 @@
       const shown = [], scr = new T.Vector3();
       function sizeLabel(lab, hide) {
         const base = lab.userData.base || (lab.userData.base = lab.position.clone());
-        lab.position.copy(base);
-        rel.copy(lab.position).sub(pos);
+        lab.position.copy(base); if (Z) lab.position.y += 0.6 * api.zoomLevel();
+        rel.copy(lab.position).sub(Z ? camera.position : pos);
         const depth = rel.dot(camera.getWorldDirection(fwd)), dist = rel.length(), vh = canvas.clientHeight || 1;
-        const px = LABEL_PX - (LABEL_PX - LABEL_PX_FAR) * Math.max(0, Math.min(1, (depth - 3) / 11));
+        const px = Z ? (canvas.clientWidth < 700 ? 30 : 38) : LABEL_PX - (LABEL_PX - LABEL_PX_FAR) * Math.max(0, Math.min(1, (depth - 3) / 11));
         const hw = Math.max(0.01, px * Math.max(depth, 0.1) * 2 * Math.tan(camera.fov * Math.PI / 360) / vh);
         lab.scale.set(hw * (lab.userData.aspect || 4), hw, 1);
         lab.material.opacity = hide ? 0 : Math.max(0, Math.min(1, (dist - 1.0) / 0.5));
         lab.visible = lab.material.opacity > 0.01;
         if (lab.visible && depth > 0.1) {
-          scr.copy(base).project(camera);
+          scr.copy(lab.position).project(camera);
           const sy = (1 - scr.y) / 2 * vh;
           shown.push({ lab, depth, x: (scr.x + 1) / 2 * canvas.clientWidth, y: sy, y0: sy, h: px, w: px * (lab.userData.aspect || 4), mPerPx: hw / px });
         }
@@ -1373,11 +1653,12 @@
       function frame(now) {
         local.raf = 0; if (disposed) return;
         const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; clock += dt;
+        let stepped = false;
         if (keys.size) {
           const f = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0), s = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0);
           if (f || s) {
-            const len = Math.hypot(f, s), sp = SPEED * dt / len, sy = Math.sin(yaw), cy = Math.cos(yaw);
-            tryMove((-sy * f + cy * s) * sp, (-cy * f - sy * s) * sp);
+            const len = Math.hypot(f, s), sp = SPEED * dt / len, yw = Z ? zaz : yaw, sy = Math.sin(yw), cy = Math.cos(yw);
+            stepped = tryMove((-sy * f + cy * s) * sp, (-cy * f - sy * s) * sp);
           }
         } else if (glide && glide.type === 'walk') {
           const dx = glide.tx - pos.x, dz = glide.tz - pos.z, d = Math.hypot(dx, dz), st = Math.min(d, SPEED * dt);
@@ -1389,16 +1670,17 @@
           if (k >= 1) finishGlide();
         }
         if (!(glide && glide.type === 'view') && Math.abs(pos.y - EYE) > 1e-4) pos.y += (EYE - pos.y) * Math.min(1, dt * 4);
-        apply();
+        apply(); zTick(dt, now, stepped);
         // Glow: gentle pulse, brighter on hover, when near, and for the open station.
         for (const k of STATIONS) {
           const st = api.byKey[k]; if (!st) continue;
           near.set(...st.anchor);
           const dist = near.distanceTo(pos), base = reducedMotion ? 0.14 : 0.06 + 0.14 * (0.5 + 0.5 * Math.sin(clock * 2.4 + STATIONS.indexOf(k)));
           const v = k === hover || k === station ? 0.42 : dist < 2.4 ? 0.26 : base;
-          for (const m of st.mats) m.emissiveIntensity = v;
-          if (st.poolMesh) st.poolMesh.material.opacity = 0.16 + v;
-          sizeLabel(st.lab, station !== 'none');
+          // Seen from above the labels and the ring already lead: only hovering lights a station, so papers keep their colours.
+          for (const m of st.mats) m.emissiveIntensity = Z ? (k === hover && station === 'none' ? 0.16 : 0) : v;
+          if (st.poolMesh) st.poolMesh.material.opacity = Z ? 0 : 0.16 + v;
+          sizeLabel(st.lab, station !== 'none' || (Z && !(api.atHome() && !shot)));
         }
         declutter();
         if (spec.tick && !tickBroken) { try { spec.tick(dt); } catch (err) { tickBroken = true; console.error('Rooms: room tick failed', err); } }
@@ -1409,7 +1691,9 @@
       frame(performance.now());
 
       handle._debug = {
-        cameraPos: () => [pos.x, pos.y, pos.z],
+        cameraPos: () => Z ? camera.position.toArray() : [pos.x, pos.y, pos.z],
+        // Zoom rooms: where the robot stands and whether the whole room is in the picture.
+        player: () => Z ? { x: pos.x, z: pos.z, home: api.atHome() && !shot, zoom: api.zoomLevel() } : null,
         project(key) {
           const st = api.byKey[key]; if (!st) return null;
           const v = new T.Vector3(...st.anchor).project(camera), r = canvas.getBoundingClientRect();
