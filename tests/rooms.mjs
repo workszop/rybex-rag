@@ -49,6 +49,12 @@ const root = (p, k) => p.$eval('.room-root', (e, k) => e.dataset[k], k);
 // ROOMS_PICK_MS: how long a click on a station (mesh or toolbar) may take to open it; raise it on a software renderer.
 const PICK_MS = Number(process.env.ROOMS_PICK_MS) || 3000;
 const waitStation = (p, s, timeout = PICK_MS) => p.waitForFunction(s => document.querySelector('.room-root').dataset.roomStation === s, s, { timeout }).then(() => true, () => false);
+// A click on a station: a room with an overview flies there and waits at it for its "open the task" button; the others open at once.
+const openByClick = async (p, s) => {
+  const came = await p.waitForFunction(s => { const d = document.querySelector('.room-root').dataset; return d.roomArrived === s || d.roomStation === s; }, s, { timeout: PICK_MS }).then(() => true, () => false);
+  if (came && await p.locator('.room-arrive-open').isVisible()) await p.click('.room-arrive-open');
+  return came && waitStation(p, s);
+};
 const cam = p => p.evaluate(() => window.__room._debug.cameraPos());
 // Wait until the app room's camera has stopped (the glide to a station takes up to 1.1 s): 6 equal samples 50 ms apart.
 const settle = p => p.evaluate(() => { window.__camS = { k: '', n: 0 }; }).then(() => p.waitForFunction(() => {
@@ -276,10 +282,24 @@ try {
         const pt = await p.evaluate(s => window.__room._debug.project(s), s);
         const on = pt && pt[0] > 0 && pt[0] < 1440 && pt[1] > 60 && pt[1] < 900;
         if (on) await p.mouse.click(pt[0], pt[1]);
-        const opened = on && await waitStation(p, s);
+        const opened = on && await openByClick(p, s);
         ok(`look.${track} ${s} visible from the door and opens on click`, opened, JSON.stringify(pt));
         await p.waitForTimeout(1300);
         await p.screenshot({ path: path.join(SHOTS, `${track}-${s}.png`) });
+      }
+      // The same on a small laptop: a click on every station reaches it, with nothing else in the way; and still furniture
+      // is merged (kit.settle), or a frame takes over 500 draw calls.
+      if (track === 'rag') {
+        await p.setViewportSize({ width: 1280, height: 720 });
+        for (const s of ['brief', 'results']) {
+          await p.evaluate(() => window.__mount()); await p.waitForTimeout(400);
+          const pt = await p.evaluate(s => window.__room._debug.project(s), s);
+          await p.mouse.click(pt[0], pt[1]);
+          ok(`look.${track} ${s} opens on click at 1280x720`, await openByClick(p, s), JSON.stringify(pt));
+        }
+        await p.evaluate(() => window.__mount()); await p.waitForTimeout(800);
+        const calls = await p.evaluate(() => window.__room._debug.info().render.calls);
+        ok(`look.${track} draws in fewer than 400 calls a frame`, calls > 50 && calls < 400, String(calls));
       }
       await p.close();
       // No data: the room still builds.

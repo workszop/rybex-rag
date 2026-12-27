@@ -748,6 +748,10 @@
     const tmpObj = new T.Object3D();
     let tLife = 0;
 
+    // Still furniture with the same look is drawn in one go; what moves, hides or belongs to a station stays apart.
+    kit.settle(g, [mgr, cab, wb, kiosk, tv, res, ...Object.values(rugs), ...cups, ...cupSparkle.map(s => s.mesh), ...steamMotes.map(s => s.mesh), ...aquFish.map(f => f.group), ...kelpBlades.map(k => k.mesh), ...aquBubbles.map(b => b.mesh), ...coolerBubbles.map(b => b.mesh),
+      clockSecHand, clockMinHand, clockHrHand, swayPlant, harbourBoat, gullGroup, kioskCursor, kioskBtnGlow, printerLed, dustMeshRef]);
+
     return {
       scene: g,
       bounds: { x0: -W / 2, z0: -D / 2, x1: W / 2, z1: D / 2 },
@@ -762,8 +766,10 @@
         c.fillStyle = sunG; c.fillRect(w * 0.62, 0, w * 0.38, h * 0.52);
       }),
       exposure: 1.12,
-      zoom: { az: 0.24, el: 0.24, fov: 24, home: [0.2, 0.3, 0.15], fit: [15.6, 14.3], orbit: 0.42, enclosed: true, minZoom: 0.82, startZoom: 0.94, inside: { fov: 62, h: 2.75, el: 0.18, y: 1.12 }, wall: H, tall: [[KX - 0.5, KZ - 0.45, KX + 0.5, KZ + 0.5, 2.15], [-W / 2, -2.3, -W / 2 + 0.5, -0.1, 2.3], [-4.2, -5.9, -3.35, -5.1, 1.95]] },
-      spawn: { pos: [0.0, 1.65, 3.25], yaw: 0 },
+      // The start (spawn, az, el, startZoom) keeps the arcade off the line to the manager's desk and the meeting screen:
+      // every station can be seen and clicked at once, on screens from 1024 px up. tests/rooms.mjs look checks it.
+      zoom: { az: -0.28, el: 0.2, fov: 24, home: [0.2, 0.3, 0.15], fit: [15.6, 14.3], orbit: 0.42, enclosed: true, minZoom: 0.82, startZoom: 0.9, inside: { fov: 62, h: 2.75, el: 0.14, y: 1.12 }, wall: H, tall: [[KX - 0.5, KZ - 0.45, KX + 0.5, KZ + 0.5, 2.15], [-W / 2, -2.3, -W / 2 + 0.5, -0.1, 2.3], [-4.2, -5.9, -3.35, -5.1, 1.95], [-2.15, 5.35, -1.55, 5.85, 1.9]] },
+      spawn: { pos: [-1.2, 1.65, 3.0], yaw: 0 },
       colliders: [
         [POD[0] - 1.3, POD[1] - 1.3, POD[0] + 1.3, POD[1] + 1.3], [POD[0] - 1.6, POD[1] + 0.35, POD[0] - 1.28, POD[1] + 0.65], // desk pod with chairs, bin
         [-W / 2, -2.3, -W / 2 + 0.55, -0.1],                                    // procedures cabinet
@@ -775,7 +781,7 @@
         [3.6, -0.35, 4.3, 1.25], [-0.42, 5.14, 1.12, 5.72],                     // aquarium sideboard, waiting bench
       ],
       stations: [
-        { key: 'brief', label: { pl: 'Notatka kierownika', en: 'Manager’s memo' }, meshes: [mgr, rugs.brief], spot: SPOT.brief, anchor: [3.0, 0.95, -2.4], view: { pos: [3.0, 1.72, -1.72], target: [3.1, 0.76, -2.42], fov: 48 } },
+        { key: 'brief', label: { pl: 'Notatka kierownika', en: 'Manager’s memo' }, meshes: [mgr, rugs.brief], spot: SPOT.brief, anchor: [3.0, 0.76, -2.2], view: { pos: [3.0, 1.72, -1.72], target: [3.1, 0.76, -2.42], fov: 48 } },
         { key: 'data', label: { pl: 'Szafa z procedurami', en: 'Procedures cabinet' }, meshes: [cab, rugs.data], spot: SPOT.data, anchor: [-W / 2 + 0.45, 1.6, -1.2], view: { pos: [-2.1, 1.55, -1.1], target: [-4.2, 1.24, -1.2], fov: 48 } },
         { key: 'method', label: { pl: 'Tablica', en: 'Whiteboard' }, meshes: [wb, rugs.method], spot: SPOT.method, anchor: [WBX, 1.75, -D / 2 + 0.05], view: { pos: [WBX + 0.1, 1.62, -3.75], target: [WBX, 1.5, -D / 2], fov: 42 } },
         { key: 'experiment', label: { pl: 'Terminal wiedzy', en: 'Knowledge terminal' }, meshes: [kiosk, rugs.experiment], spot: SPOT.experiment, anchor: [KX, 1.75, KZ], view: { pos: [KX + 0.4, 1.72, KZ + 1.75], target: [KX, 1.5, KZ], fov: 48 } },

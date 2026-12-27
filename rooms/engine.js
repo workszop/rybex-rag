@@ -426,6 +426,32 @@
       };
       return api;
     },
+    // Call last, when the room is built: still meshes with the same look become one mesh, so a frame needs far fewer
+    // draw calls. apart: groups that move, hide or belong to a station (merged only inside themselves) and single meshes
+    // that change later (left alone). See-through meshes keep their own place, or they would sort wrongly.
+    settle(root, apart = []) {
+      const T = window.THREE, own = new Set(apart.filter(Boolean)), looks = new Map(), box = new T.Box3(); root.updateMatrixWorld(true);
+      const id = t => (t ? t.uuid : ''), lookOf = m => {
+        const sig = [m.type, m.color.getHex(), m.roughness, m.metalness, m.side, m.toneMapped, m.bumpScale, m.emissive ? m.emissive.getHex() * m.emissiveIntensity : '', id(m.map), id(m.roughnessMap), id(m.bumpMap), id(m.emissiveMap), id(m.envMap), id(m.normalMap), m.envMapIntensity, m.polygonOffset, m.alphaTest, m.depthWrite].join('|');
+        if (!looks.has(sig)) looks.set(sig, m); return looks.get(sig);
+      };
+      const still = o => o.isMesh && !o.isInstancedMesh && !o.children.length && !own.has(o) && !Array.isArray(o.material) && (o.material.isMeshStandardMaterial || o.material.isMeshBasicMaterial) && !o.material.transparent && !o.material.vertexColors && !o.renderOrder && !Object.keys(o.userData).length && o.matrixWorld.determinant() > 0;
+      for (const home of [root, ...own]) {
+        if (home.isMesh) continue;
+        const sets = new Map(), back = home.matrixWorld.clone().invert();
+        const walk = o => { for (const c of o.children) { if (own.has(c) || !c.visible) continue; if (still(c)) {
+          if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+          const m = lookOf(c.material), flat = box.copy(c.geometry.boundingBox).applyMatrix4(c.matrixWorld).max.y < 0.03, key = [m.uuid, c.castShadow, c.receiveShadow, flat].join(); // marks on the floor stay apart: they throw no contact shadow
+          if (!sets.has(key)) sets.set(key, { m, list: [] }); sets.get(key).list.push(c);
+        } else walk(c); } };
+        walk(home);
+        for (const { m, list } of sets.values()) {
+          if (list.length < 2) continue;
+          const one = new T.Mesh(merge(list.map(c => c.geometry.clone().applyMatrix4(back.clone().multiply(c.matrixWorld)))), m); one.castShadow = list[0].castShadow; one.receiveShadow = list[0].receiveShadow;
+          for (const c of list) c.removeFromParent(); for (const c of list) c.geometry.dispose(); home.add(one);
+        }
+      }
+    },
     // Many copies of one geometry: list of { p:[x,y,z], r:[rx,ry,rz], s:[sx,sy,sz] }.
     inst(parent, geo, material, list, { shadow = false, receive = true } = {}) {
       const T = window.THREE, im = new T.InstancedMesh(geo, material, list.length), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler();
@@ -742,7 +768,7 @@
   kit.robot = () => {
     const T = window.THREE, g = new T.Group(), body = new T.Group(), head = new T.Group(); g.add(body); body.add(head); head.position.y = 0.86;
     const white = kit.mat(0xfdfbf6, { rough: 0.24 }), yel = kit.mat(0xffcc10, { rough: 0.28 }), ink = kit.mat(0x23252d, { rough: 0.36 }), steel = kit.mat(0xcdd3d8, { rough: 0.24, metal: 0.82 }), red = kit.mat(0xf03830, { rough: 0.22 }), blue = kit.mat(0x1f6fae, { rough: 0.32 });
-    const glassMat = new T.MeshStandardMaterial({ color: 0x1e222b, roughness: 0.08, metal: 0.2 });
+    const glassMat = new T.MeshStandardMaterial({ color: 0x1e222b, roughness: 0.08, metalness: 0.2 });
     kit.rbox(body, [0.43, 0.41, 0.33], [0, 0.44, 0], yel, 0.13); kit.rbox(body, [0.3, 0.055, 0.24], [0, 0.66, 0], ink, 0.025);
     kit.rbox(body, [0.45, 0.055, 0.35], [0, 0.295, 0], ink, 0.025);
     // cute backpack with battery charge bar LEDs
@@ -1576,6 +1602,9 @@
       let path = null, shot = null, zaz = Z ? Z.az : 0, zel = Z ? Z.el : 0, tZaz = zaz, tZel = zel, cheer = 0, boop = 0, bot = null, botMeshes = new Set(), botBlob = null, tapRipple = null, boopFn = () => {}, setLooks = () => {}, celebrate = () => {}, zTick = () => {};
       if (Z) {
         api.zoom = true; pos.y = EYE; let stir = 4;
+        // Light mode: reflections alone take more than half of a frame drawn on the processor. Without them metal would
+        // go black, so it turns matt and the sky light makes up for the brightness.
+        if (soft) scene.traverse(o => { if (o.isHemisphereLight) o.intensity *= 1.9; for (const m of [].concat(o.material || [])) if (m.envMap) { m.envMap = null; m.metalness = Math.min(m.metalness, 0.15); m.needsUpdate = true; } });
         if (soft) scene.traverse(o => { // fewer and simpler shaders, no fine relief: it would not show at this size
           if (o.isLight && o.shadow) { o.shadow.mapSize.set(1024, 1024); o.shadow.bias = -0.002; }
           for (const m of [].concat(o.material || [])) { m.bumpMap = m.roughnessMap = m.normalMap = null; if (m.map) m.map.anisotropy = 1; }
