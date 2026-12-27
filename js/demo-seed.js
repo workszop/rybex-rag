@@ -5,6 +5,7 @@
 // demo team (found by its name) from scratch. Running the model live (chat, base, test) still needs the class code.
 const DEMO_NAME='Zespół Szprot (prezentacja)';
 function DEMO_TEAM(){const t=EXAMPLE_TEAM(),L=t.lab.rag,pick=t.log[2],cfg=pick.cfg,li=0,qa=k=>{const q=QUIZZES()[k];return{answers:Object.fromEntries(q.map(x=>[x.id,x.answer])),first:Object.fromEntries(q.map(x=>[x.id,true])),doneAt:'2026-11-05T09:50:00.000Z'}};
+ if(window.simpleWorkshop)Object.assign(t,{goalAccuracy:80,goalRefusal:100,goalSavedAt:'2026-11-03T11:00:00.000Z'});
  t.name=DEMO_NAME;t.goal='Asystent odpowiada poprawnie na co najmniej 80% pytań z odpowiedzią w dokumentach, zawsze podaje źródło i odmawia przy 100% pytań spoza dokumentów.';
  // Proces: every quiz, the six lifecycle discussions, the demos gone through, the risk cards.
  t.quizzes=Object.fromEntries(Object.keys(QUIZZES()).map(k=>[k,qa(k)]));
@@ -45,7 +46,7 @@ function DEMO_TEAM(){const t=EXAMPLE_TEAM(),L=t.lab.rag,pick=t.log[2],cfg=pick.c
   5:'Test końcowy: 6 z 8 poprawnych odpowiedzi (75%, kryterium 80%) i 4 z 4 poprawne odmowy (kryterium spełnione). Błędy: dłuższe pytania (reklamacja i próbka archiwalna, dostawa świeżej i mrożonej ryby) dostały odpowiedź tylko na część. Wniosek: jeszcze nie wdrażamy – najpierw poprawić polecenie, dopisać takie pytania do zestawu i ocenić asystenta ponownie.',
   6:'Koszt ok. 15–20 USD miesięcznie przy 80 pracownikach. Dokumenty zostają w zakładzie (hybrydowo). Co tydzień przegląd odpowiedzi bez źródła, raz na kwartał ocena na zestawie testowym; właściciel: dział jakości.'});
  return t}
-function demoSeed(){const p=new URLSearchParams(location.search),force=p.get('demo')==='1';if(location.protocol!=='file:'&&!force)return;
+function demoSeed(){const p=new URLSearchParams(location.search),force=p.get('demo')==='1';if((window.simpleWorkshop||location.protocol!=='file:')&&!force)return;
  const slots=Array.from({length:TEAM_COUNT},(_,i)=>i+1),has=k=>Object.hasOwn(S.teams,k),pristine=k=>{if(!has(k))return true;const t=S.teams[k];return!t.name.trim()&&!t.log.length&&!t.onboardedAt&&!t.goal.trim()},
   mine=slots.find(k=>has(k)&&S.teams[k].name===DEMO_NAME);
  if(mine&&!force)return;const slot=mine||slots.find(pristine);if(!slot)return;

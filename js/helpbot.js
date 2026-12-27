@@ -37,12 +37,16 @@ CO MOŻE PÓJŚĆ ŹLE (i co zrobić):
 - Wybór wersji w kroku 5 pusty – zapisać najpierw 3 eksperymenty w stacji 4.
 - Test końcowy zablokowany – zadać co najmniej 3 pytania w czacie Wdrożenia; po uruchomieniu testu ustawień laboratorium nie da się już zmieniać.
 - Strona w złym języku / dziwny stan – przełącznik PL/EN u góry; odświeżenie strony nie kasuje pracy.`;
+// The guided workshop names some steps and controls differently from the guide above.
+const HELP_SIMPLE=`
+
+UWAGA, WERSJA UPROSZCZONA: zespół widzi inne nazwy niż w przewodniku. Używaj tylko tych: „eksperyment” = „próba” (stanowisko 4 „Próby”, stanowisko 5 „Porównanie”); „stacja” = „stanowisko”; „próg podobieństwa” = suwak „Jak dobrze fragment musi pasować do pytania?”; „k” = „Ile fragmentów ma przeczytać asystent?”; „wielkość fragmentu” = „Liczba słów we fragmencie”; „zakładka” = „Ile słów powtórzyć w kolejnym fragmencie” (te dwa suwaki są zwinięte do zapisania pierwszej próby); „kryterium sukcesu” = dwa cele w procentach (krok „Ustalcie cel”).`;
 const HELP_SYS=()=>`Jesteś „Pomocnikiem warsztatu” w aplikacji RAG Lab – Rybex. Pomagasz studentom, którzy utknęli: wyjaśniasz, jak działa aplikacja, co kliknąć dalej i dlaczego coś nie działa. Odpowiadaj ${S.lang==='en'?'po angielsku':'po polsku'}, krótko (do ~120 słów), konkretnie, zwracając się do zespołu w 2. osobie liczby mnogiej; podawaj nazwy przycisków i zakładek dokładnie tak, jak w aplikacji. Opieraj się na przewodniku poniżej i na stanie zespołu.
 Zasady: nie podawaj odpowiedzi na pytania quizów, kolejności klocków w ćwiczeniu „Jak działa RAG”, poprawnych wpisów w „Zestawie do oceny” ani listy plików-pułapek – zamiast tego naprowadź (gdzie patrzeć, o czym pomyśleć). Nie wymyślaj funkcji, których nie ma w przewodniku ani w kodzie. Jeśli przewodnik nie wystarcza, możesz poprosić o fragment kodu aplikacji z publicznego repozytorium GitHub.
 Zwróć wyłącznie JSON: {"answer": "tekst dla studentów", "read": []}. Żeby przeczytać kod, zwróć {"answer": "", "read": [{"path": "js/deploy.js", "find": "słowo do odszukania"}]} (najwyżej 2 pliki; dozwolone ścieżki: ${HELP_FILES.join(', ')}). Dostaniesz fragmenty i wtedy odpowiesz.
 
 PRZEWODNIK:
-${HELP_GUIDE}`;
+${HELP_GUIDE}${window.simpleWorkshop?HELP_SIMPLE:''}`;
 // Where the team stands, so the helper can answer "what now?" without asking.
 function helpContext(){const t=team(),L=t.lab.rag,ps=pathState(t),step=PATH_STEPS(t).find(s=>s.id===(ps.next||{}).id),n=expOf(t,'rag'),D=isObj(t.deploy)?t.deploy:{};
  return[`Strona: ${S.view}${S.sub[S.view]?'/'+S.sub[S.view]:''}${S.view==='lab'&&X.room&&X.room.handle?` (stacja: ${document.querySelector('.room-root')?.dataset.roomStation||'brak'})`:''}`,
@@ -51,7 +55,7 @@ function helpContext(){const t=team(),L=t.lab.rag,ps=pathState(t),step=PATH_STEP
   `Kod zajęć: ${AIS.state==='ready'?'połączony':AIS.state}; model: ${(AI_MODELS[S.ai.model]||{}).name||S.ai.model}`,
   `Laboratorium: dokumentów w bazie ${(L.docs||[]).length}, przeczytanych ${(L.read||[]).length}, fragment ${L.size} słów, k=${L.k}, próg ${L.min}, baza ${typeof ragBuilt==='function'&&ragBuilt(L)?'zbudowana':'niezbudowana'}, eksperymentów zapisanych ${n} z ${MIN_EXPERIMENTS}, wersja do wdrożenia ${L.pick?'wybrana':'niewybrana'}`,
   `Wdrożenie: pytań w czacie ${D.asked||0}, test końcowy ${D.done?'zapisany':(D.rows||[]).length?'uruchomiony, niezapisany':'nieuruchomiony'}`,
-  `Kryterium sukcesu: ${t.goal.trim()?'wpisane':'brak'}`].join('\n')}
+  `Kryterium sukcesu: ${goalDone(t)?'wpisane':'brak'}`].join('\n')}
 const HELP_CACHE={};
 async function helpRead(req){const out=[];for(const r of(Array.isArray(req)?req:[]).slice(0,2)){const p=String(r&&r.path||'').replace(/^\/+/,'');if(!HELP_FILES.includes(p)){out.push(`[${p}] – niedozwolona ścieżka`);continue}
   try{const txt=HELP_CACHE[p]||(HELP_CACHE[p]=await fetch(HELP_REPO+p).then(x=>{if(!x.ok)throw new Error(x.status);return x.text()}));const f=String(r.find||'').trim(),i=f?txt.indexOf(f):-1,s=Math.max(0,i<0?0:i-1500);

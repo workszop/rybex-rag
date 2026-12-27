@@ -4,12 +4,21 @@
 // The knowledge assistant is built with the language model only (gen stays in the state as 'llm' for the code that reads it).
 // This copy has one track, the knowledge assistant (rag); a team starts on it.
 const defaultLab=()=>({rag:{docs:[],read:[],size:40,overlap:0,k:3,min:.3,ins:null,fit:null,msgs:[],testViews:0,revealed:false,gen:'llm',judge:false,mrun:null}});
-const defaultTeam=()=>({name:'',track:'rag',checks:{},notes:{},arch:{sel:{},infra:'',decisions:{}},log:[],lab:defaultLab(),goal:'',onboardedAt:'',seen:{testSave:true},site:{newsRead:false,contactSent:false,intranetOpened:false},inbox:[],quizzes:{},challenges:{},risks:{},badges:[],disc:{},dataFolders:[],dataOk:false});
+const defaultTeam=()=>({name:'',track:'rag',checks:{},notes:{},arch:{sel:{},infra:'',decisions:{}},log:[],lab:defaultLab(),goal:'',goalAccuracy:null,goalRefusal:null,goalSavedAt:'',onboardedAt:'',seen:{testSave:true},site:{newsRead:false,contactSent:false,intranetOpened:false},inbox:[],quizzes:{},challenges:{},risks:{},badges:[],disc:{},dataFolders:[],dataOk:false});
 let S={lang:'pl',team:1,view:'home',sub:{demos:'life',lab:'rag',rybex:'home'},teams:{},ai:{code:'',model:'deepseek'},trainer:false,example:false,rooms:true};
 const AIS={state:'nocode',err:'',checked:false,calls:0,inTok:0,outTok:0,cost:0,teamSpend:null,limits:null,rec:new Map(),replay:undefined,run:null,timeoutMs:AI_TIMEOUT_MS};
 // T(pl): the Polish text is the key, English comes from i18n/en.js (window.I18N_EN, fetched only for English readers, see needEn()); T(pl,en): both inline,
 // for texts with ${} parts or a Polish text that needs more than one English one. Until the dictionary has arrived an English reader sees the Polish text.
 const T=(pl,en)=>S.lang==='pl'?pl:en!==undefined?en:(window.I18N_EN&&window.I18N_EN[pl])||pl,langIx=()=>S.lang==='pl'?0:1;
+// Alternative, non-technical flow: the success criterion is stored as two explicit
+// percentages. Keep the predicate separate so the path, task list and final report
+// cannot accidentally treat an unfinished pair as a completed criterion.
+const simpleGoalReady=t=>isObj(t)&&typeof t.goalSavedAt==='string'&&t.goalSavedAt.trim()!==''&&Number.isInteger(t.goalAccuracy)&&t.goalAccuracy>=0&&t.goalAccuracy<=100&&Number.isInteger(t.goalRefusal)&&t.goalRefusal>=0&&t.goalRefusal<=100;
+// Whether the team has set its goal: two saved percentages in the guided workshop, the success criterion in the full one.
+const goalDone=t=>window.simpleWorkshop?simpleGoalReady(t):!!t.goal.trim();
+// A percentage field: whole numbers 0–100 written as digits only ('1e2', '80.5' and '' are not).
+const simpleGoalNum=v=>{const x=String(v==null?'':v).trim();return/^\d+$/.test(x)&&+x<=100?+x:null};
+const simpleGoalText=t=>simpleGoalReady(t)?T(`Asystent odpowiada poprawnie na ${t.goalAccuracy}% pytań z odpowiedzią w dokumentach i odmawia przy ${t.goalRefusal}% pytań spoza dokumentów.`,`The assistant answers ${t.goalAccuracy}% of questions covered by the documents correctly and refuses ${t.goalRefusal}% of questions outside the documents.`):'';
 const TOK_SAMPLE={pl:`Puszka szprota w oleju, partia ${LOT} została wstrzymana.`,en:`A can of sprats in oil, batch ${LOT}, has been put on hold.`};
 const X={life:0,tokTxt:TOK_SAMPLE.pl,tokIn:'1',tokOut:'1',tokCtx:'460',tokAns:'200',tokCalls:'10080',tokK:3,tokFrag:'40',tokUsers:'80',tokPerDay:'6',tokDays:'21',tokDocW:'200000',tokRebuild:'2',tokRepeat:'30',ragStep:-1,testPct:20,leak:false,shuf:1,thr:.3,prev:15,frag:40,ragTimer:null};
 let FSEL='project_description.md',toastTimer=null,liveTimer=null,saveFailed=false;
@@ -42,7 +51,11 @@ function normTeam(t){const d=defaultTeam();if(!isObj(t))return d;
  if(isObj(t.checks))for(const k in t.checks)d.checks[k]=!!t.checks[k];
  if(isObj(t.notes))for(const k in t.notes)d.notes[k]=String(t.notes[k]).slice(0,4000);
  if(isObj(t.arch)){const known=new Set(LANES().flatMap(l=>l[2].map(o=>o[0])));if(isObj(t.arch.sel))for(const k in t.arch.sel)if(known.has(k))d.arch.sel[k]=!!t.arch.sel[k];if(INFRA.includes(t.arch.infra))d.arch.infra=t.arch.infra;d.arch.decisions=cleanMap(t.arch.decisions,v=>typeof v==='string'&&v.length<=20?v:undefined)}
- d.goal=typeof t.goal==='string'?t.goal.slice(0,300):'';d.onboardedAt=typeof t.onboardedAt==='string'?t.onboardedAt.slice(0,40):'';
+ d.goal=typeof t.goal==='string'?t.goal.slice(0,300):'';
+ d.goalAccuracy=Number.isInteger(t.goalAccuracy)&&t.goalAccuracy>=0&&t.goalAccuracy<=100?t.goalAccuracy:null;
+ d.goalRefusal=Number.isInteger(t.goalRefusal)&&t.goalRefusal>=0&&t.goalRefusal<=100?t.goalRefusal:null;
+ d.goalSavedAt=typeof t.goalSavedAt==='string'?t.goalSavedAt.slice(0,40):'';
+ d.onboardedAt=typeof t.onboardedAt==='string'?t.onboardedAt.slice(0,40):'';
  // seen: 49 keys plus the step-7 marker, so the cap never drops the marker.
  const sn=cleanMap(t.seen,v=>typeof v==='boolean'?v:undefined);d.seen=capKeys(Object.fromEntries(Object.entries(sn).filter(e=>e[0]!=='testSave'&&!e[0].startsWith('baseRun.'))),49);if(sn.testSave===true)d.seen.testSave=true;if(isObj(t.site))for(const k in d.site)d.site[k]=t.site[k]===true;
  if(Array.isArray(t.inbox))d.inbox=t.inbox.map(cleanInbox).filter(Boolean).slice(-20);

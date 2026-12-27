@@ -545,3 +545,18 @@ body.in-room .room-panel .room-panel-foot{padding-right:max(88px,calc((100% - 12
 .task-box .task-chip{margin-left:0}
 /* Stacked grids (e.g. two rows of stat tiles under the token slider) keep the same air as inside a grid */
 :is(.grid2,.grid3,.grid4)+:is(.grid2,.grid3,.grid4){margin-top:18px}
+
+/* Guided workshop (alternative_index.html): the two-goal card, the list of unfinished stages, the long label of the path button */
+#simpleGoalCard .field .row{flex-wrap:nowrap;gap:.6em}
+#simpleGoalCard input{width:7em;max-width:80%}
+#simpleGoalCard .field label{font:inherit;font-weight:600;text-transform:none;letter-spacing:normal}
+#simpleGoalCard :is([role=alert],.goal-tip):empty{display:none}
+#simpleGoalCard [role=alert]{color:var(--red-700,var(--ink));font-weight:600}
+#simpleGoalCard .goal-tip{color:var(--ink);background:color-mix(in srgb,var(--yellow) 22%,white);border-radius:var(--r-sm);padding:7px 11px}
+#simpleGoalCard .grid2{margin-block:1em}
+#simpleGoalCard[data-goal-dirty=true][data-goal-ready=true] #simpleGoalStatus{color:var(--ink);font-weight:600}
+.simple-workshop #lifeCount summary{cursor:pointer;text-decoration:underline}
+@media (max-width:768px){
+ #simpleGoalCard .grid2{grid-template-columns:minmax(0,1fr)}
+ .simple-workshop #pathBar #pathNext{white-space:normal;overflow-wrap:anywhere}
+}

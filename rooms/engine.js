@@ -908,7 +908,29 @@
     // ---- DOM ----
     const flat = !!opts.flat;
     const rootEl = el('div', { class: 'room-root' + (opts.gate ? ' is-wizard' : '') + (flat ? ' is-flat room-fallback' : ''), 'data-room-track': track, 'data-room-status': 'loading', 'data-room-station': 'none' });
-    const G = GUIDE[lang], N = STATIONS.length, numOf = s => STATIONS.indexOf(s) + 1;
+    const plainWorkshop = window.simpleWorkshop === true;
+    const baseGuide = GUIDE[lang];
+    const G = plainWorkshop ? {
+      ...baseGuide,
+      step: (n, t) => lang === 'en' ? `Station ${n} of ${t}` : `Stanowisko ${n} z ${t}`,
+      start: lang === 'en' ? 'Start with station 1. We will show you the next task.' : 'Zacznijcie od stanowiska 1. Pokażemy wam następne zadanie.',
+      go: lang === 'en' ? 'Open' : 'Otwórzcie',
+      done: lang === 'en' ? 'All stations are done. You can return to any station from the bar above.' : 'Wszystkie stanowiska gotowe. Możecie wrócić do każdego z paska u góry.',
+      tip: lang === 'en' ? 'You can use the buttons above instead of walking in the room.' : 'Możecie używać przycisków u góry zamiast chodzić po pokoju.',
+      steps: lang === 'en' ? {
+        brief: 'Read the manager’s note and connect with the class code.',
+        data: 'Read the files and mark only the current instructions.',
+        method: 'Keep the starting settings and build the knowledge base.',
+        experiment: 'Run the assistant, save the result, then change one thing and try again.',
+        results: 'Compare the results and choose the version to try in the chat.',
+      } : {
+        brief: 'Przeczytajcie notatkę kierownika i połączcie się kodem zajęć.',
+        data: 'Przeczytajcie pliki i zaznaczcie tylko aktualne instrukcje.',
+        method: 'Zostawcie ustawienia początkowe i zbudujcie bazę wiedzy.',
+        experiment: 'Uruchomcie asystenta i zapiszcie wynik. Potem zmieńcie jedną rzecz i spróbujcie ponownie.',
+        results: 'Porównajcie wyniki i wybierzcie wersję do sprawdzenia w czacie.',
+      },
+    } : baseGuide, N = STATIONS.length, numOf = s => STATIONS.indexOf(s) + 1;
     const doOf = s => tr((opts.steps || {})[s]) || G.steps[s];
     // The guide: what to open next, with a button that goes there. Shown while no station is open.
     const guideText = el('p', { class: 'room-guide-text' }), guideBtn = el('button', { type: 'button', class: 'room-guide-btn' }), guideTip = el('p', { class: 'room-guide-tip' }, G.tip);
@@ -1012,7 +1034,7 @@
         const lab = g3 && g3.byKey[s] && g3.byKey[s].lab; if (lab && lab.userData.setState) lab.userData.setState(st === 'locked' ? '' : st);
       }
       guideTo = fr; rootEl.dataset.roomNext = fr || 'none';
-      guideText.textContent = fr ? `${G.step(numOf(fr), N)} · ${titleOf(fr)}: ${todoOf(fr)}` : (g.finish && tr(g.finish.text)) || G.done;
+      guideText.textContent = plainWorkshop && fr === 'brief' ? G.step(1, N) + (lang === 'en' ? ': Open the manager’s note to enter your class code.' : ': Otwórzcie notatkę kierownika, żeby wpisać kod zajęć.') : fr ? `${G.step(numOf(fr), N)} · ${titleOf(fr)}: ${todoOf(fr)}` : (g.finish && tr(g.finish.text)) || G.done;
       guideBtn.hidden = !fr && !(g.finish && g.finish.go); guideBtn.textContent = fr ? `${G.go}: ${numOf(fr)}. ${titleOf(fr)} \u2192` : (g.finish ? `${tr(g.finish.label)} \u2192` : '');
       guideTip.hidden = true;
       finishGo = g.finish && g.finish.go || null;
