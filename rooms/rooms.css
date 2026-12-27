@@ -201,10 +201,35 @@
 }
 /* Going into the room and back out: wheel, pinch, + / - or these buttons. */
 .room-zoom { position: absolute; z-index: 2; right: 20px; top: calc(var(--room-bar-h, 48px) + 20px); display: grid; grid-template-columns: 44px 44px; gap: 6px; transition: opacity .3s ease; }
-.room-zoom button { height: 44px; border: 1px solid var(--line-2, #C9C2B7); border-radius: 12px; background: var(--paper, #fff); color: var(--ink, #1C1917); font: 700 24px/1 var(--font-sans, system-ui, sans-serif); cursor: pointer; }
-.room-zoom button:hover:not(:disabled) { background: var(--paper-3, #EAE6E0); }
-.room-zoom button:disabled { color: var(--ink-3, #78716C); background: var(--paper-2, #F5F3F0); cursor: default; }
+.room-zoom button { height: 44px; border: 1px solid rgba(28, 25, 23, .14); border-radius: 14px; background: rgba(255, 255, 255, .94); color: var(--ink, #1C1917); font: 700 24px/1 var(--font-sans, system-ui, sans-serif); cursor: pointer; box-shadow: 0 3px 0 rgba(28, 25, 23, .12), 0 6px 16px rgba(16, 60, 88, .12); transition: transform .12s ease, box-shadow .12s ease, background .15s ease; }
+.room-zoom button:hover:not(:disabled) { background: #fff; transform: translateY(-1px); box-shadow: 0 4px 0 rgba(28, 25, 23, .14), 0 10px 20px rgba(16, 60, 88, .16); }
+.room-zoom button:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 rgba(28, 25, 23, .14); }
+.room-zoom button:disabled { color: var(--ink-3, #78716C); background: rgba(245, 243, 240, .82); box-shadow: none; cursor: default; }
 .room-zoom .room-zoom-all { grid-column: 1 / -1; height: auto; min-height: 44px; padding: 6px; font-size: var(--body-sm, 14px); line-height: 1.2; }
 .room-zoom .room-zoom-all:disabled, .room-root.is-zoom.is-away .room-zoom, .room-fallback .room-zoom { visibility: hidden; opacity: 0; }
-@media (max-width: 900px) { .room-zoom { top: auto; right: auto; left: 12px; bottom: 200px; } }
-@media (prefers-reduced-motion: reduce) { .room-zoom { transition: none; } }
+/* Arrival prompt at a desk: waits for the user's click before opening the exercise panel. */
+.room-arrive {
+  position: fixed; z-index: 35; left: 50%; bottom: 22px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; max-width: calc(100% - 28px);
+  padding: 10px 12px; border-radius: 999px;
+  background: rgba(28, 25, 23, .92); color: #fff;
+  box-shadow: 0 12px 28px rgba(16, 40, 62, .32);
+  animation: room-arrive-in .22s ease-out;
+}
+.room-arrive[hidden] { display: none; }
+.room-arrive-title { font: 700 15px/1.2 var(--font-sans, system-ui, sans-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.room-arrive-open {
+  flex: none; font: 800 14px/1.2 var(--font-sans, system-ui, sans-serif); cursor: pointer;
+  color: var(--ink, #1C1917); background: var(--yellow, #FFD500); border: 0; border-radius: 999px; padding: 11px 20px;
+  box-shadow: 0 3px 0 #c99e00; transition: transform .12s ease, box-shadow .12s ease, background .15s ease;
+}
+.room-arrive-open:hover { background: #ffe04a; transform: translateY(-1px); box-shadow: 0 4px 0 #c99e00; }
+.room-arrive-open:active { transform: translateY(1px); box-shadow: 0 1px 0 #c99e00; }
+.room-arrive-back {
+  flex: none; font: 600 14px/1.2 var(--font-sans, system-ui, sans-serif); cursor: pointer;
+  color: #fff; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; padding: 10px 14px;
+}
+.room-arrive-back:hover { background: rgba(255, 255, 255, .24); }
+@keyframes room-arrive-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+@media (max-width: 900px) { .room-zoom { top: auto; right: auto; left: 12px; bottom: 200px; } .room-arrive { flex-wrap: wrap; justify-content: center; border-radius: 20px; bottom: 16px; } }
+@media (prefers-reduced-motion: reduce) { .room-zoom, .room-arrive { transition: none; animation: none; } }

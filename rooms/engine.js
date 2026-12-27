@@ -46,8 +46,8 @@
   const EYE = 1.65, RADIUS = 0.3, SPEED = 3.2, PITCH_MAX = Math.PI / 3, LOOK_RATE = 0.005, PR_MAX = 1.5;
   const LABEL_PX = 34, LABEL_PX_FAR = 28; // station label height on screen (CSS px), near and far
   const TXT = {
-    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', homeTitle: 'Zamknijcie panel i zobaczcie cały pokój ze stanowiskami', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', enter3d: 'Pokój 3D', enter3dTitle: 'Przejdźcie do pokoju 3D z tymi samymi stanowiskami', locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', doLabel: 'Do zrobienia', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ' },
-    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', homeTitle: 'Close the panel and see the whole room with its stations', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', enter3d: '3D room', enter3dTitle: 'Go to the 3D room with the same stations', locked: 'Finish the current station first: ', todo: 'To go on: ', doLabel: 'To do', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ' },
+    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', homeTitle: 'Zamknijcie panel i zobaczcie cały pokój ze stanowiskami', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', enter3d: 'Pokój 3D', enter3dTitle: 'Przejdźcie do pokoju 3D z tymi samymi stanowiskami', locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', doLabel: 'Do zrobienia', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ', arriveOpen: 'Otwórz zadanie', arriveBack: 'Wróć' },
+    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', homeTitle: 'Close the panel and see the whole room with its stations', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', enter3d: '3D room', enter3dTitle: 'Go to the 3D room with the same stations', locked: 'Finish the current station first: ', todo: 'To go on: ', doLabel: 'To do', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ', arriveOpen: 'Open task', arriveBack: 'Back' },
   };
   // The walk through a room: five stations in a fixed order. The guide at the bottom names the next one, the panel
   // says what to do at this one (opts.steps overrides the lines per station: { brief: 'text' | { pl, en }, ... }).
@@ -117,12 +117,12 @@
       return t;
     },
     // roughMap: [rx, ry] lays the shared smudge texture over the surface (rough is then the roughest value, the
-    // smudges are glossier), so large surfaces do not shine evenly. bump: relief height taken from the colour map
-    // (grout lines, block joints, carpet pile).
-    mat(color, { rough = 0.8, metal = 0, map, roughMap, bump } = {}) {
+    // smudges are glossier), so large surfaces do not shine evenly. bump: relief height taken from bumpMap (preferred,
+    // non-color data) or from the colour map (grout lines, block joints, carpet pile).
+    mat(color, { rough = 0.8, metal = 0, map, roughMap, bump, bumpMap } = {}) {
       const m = new window.THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, map: map || null });
       if (roughMap) m.roughnessMap = kit.tile(kit.tex.smudge(), roughMap[0], roughMap[1] == null ? roughMap[0] : roughMap[1]);
-      if (bump && map) { m.bumpMap = map; m.bumpScale = bump; }
+      if (bump && (bumpMap || map)) { m.bumpMap = bumpMap || map; m.bumpScale = bump; }
       return m;
     },
     box(parent, [w, h, d], [x, y, z], material) {
@@ -135,19 +135,21 @@
     },
     // Text on a canvas sprite (a light plate with a pointer). Starts 0.32 m tall; the engine rescales station labels every frame so
     // they keep a small, steady size on screen. userData.aspect = width / height.
-    // n: a number badge in front (the station's place in the walk). userData.setState('next' | 'done' | ''):
-    // next = a yellow plate, done = a green number and a green tick after the text, locked = a muted plate.
+    // n: a number badge in front (the station's place in the walk). userData.setState('next' | 'done' | 'locked' | ''):
+    // next = a yellow plate, done = a green number and a green tick after the text, locked = a muted plate with a padlock.
     label(text, n) {
       const T = window.THREE, fs = 36, pad = 24, h = 72, R = 21, font = `600 ${fs}px Raleway, system-ui, sans-serif`;
       const probe = document.createElement('canvas').getContext('2d');
       let state = '';
       const make = () => { // the pill is as wide as its text, so a late font means a new canvas, not a redraw
-        probe.font = font; const done = !!n && state === 'done', TW = 30, TG = 14; // tick width and the gap before it
-        const tw = Math.ceil(probe.measureText(text).width), x0 = n ? pad - 8 + R * 2 + 12 : pad, w = tw + x0 + pad + (done ? TG + TW : 0);
-        const next = state === 'next', locked = state === 'locked', ink = '#1c1917', M = 7, TAIL = 9, ph = h - M - TAIL; // margin for the soft shadow, the pointer under the plate
+        probe.font = font; const done = !!n && state === 'done', locked = state === 'locked', next = state === 'next';
+        const TW = 30, TG = 14, LW = 26; // tick width / lock width and the gap before it
+        const tw = Math.ceil(probe.measureText(text).width), x0 = n ? pad - 8 + R * 2 + 12 : pad;
+        const w = tw + x0 + pad + (done ? TG + TW : locked ? TG + LW : 0);
+        const ink = '#1c1917', M = 7, TAIL = 9, ph = h - M - TAIL; // margin for the soft shadow, the pointer under the plate
         const tex = kit.canvasTexture(w, h, g => {
           const plate = () => { const x0 = M, y0 = 3, x1 = w - M, y1 = y0 + ph - 3, r = ph / 2 - 2, c = w / 2; g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x1, y0, x1, y1, r); g.arcTo(x1, y1, x0, y1, r); g.lineTo(c + 10, y1); g.lineTo(c, y1 + TAIL); g.lineTo(c - 10, y1); g.arcTo(x0, y1, x0, y0, r); g.arcTo(x0, y0, x1, y0, r); g.closePath(); };
-          g.save(); g.shadowColor = 'rgba(28,25,23,.42)'; g.shadowBlur = 6; g.shadowOffsetY = 2; g.fillStyle = next ? '#FFD500' : locked ? '#F1ECE3' : '#ffffff'; plate(); g.fill(); g.restore();
+          g.save(); g.shadowColor = 'rgba(28,25,23,.42)'; g.shadowBlur = 6; g.shadowOffsetY = 2; g.fillStyle = next ? '#FFD500' : locked ? '#EAE6E0' : '#ffffff'; plate(); g.fill(); g.restore();
           const cy = 3 + (ph - 3) / 2;
           if (n) {
             const cx = pad - 8 + R;
@@ -157,8 +159,15 @@
             const dm = g.measureText(String(n));
             g.fillText(String(n), cx - (dm.actualBoundingBoxRight - dm.actualBoundingBoxLeft) / 2, cy + (dm.actualBoundingBoxAscent - dm.actualBoundingBoxDescent) / 2);
           }
-          g.font = font; g.fillStyle = locked ? '#625B53' : ink; g.textBaseline = 'middle'; g.fillText(text, x0, cy + 2);
+          g.font = font; g.fillStyle = locked ? '#524C45' : ink; g.textBaseline = 'middle'; g.fillText(text, x0, cy + 2);
           if (done) { const tx = x0 + tw + TG; g.strokeStyle = '#078342'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(tx + 2, cy + 1); g.lineTo(tx + 10, cy + 9); g.lineTo(tx + TW - 2, cy - 9); g.stroke(); }
+          if (locked) {
+            const lx = x0 + tw + TG + LW / 2;
+            g.strokeStyle = '#625B53'; g.lineWidth = 4; g.lineCap = 'round';
+            g.beginPath(); g.arc(lx, cy - 3, 7, Math.PI, 0, false); g.stroke();
+            g.fillStyle = '#625B53'; g.beginPath(); g.roundRect(lx - 10, cy - 3, 20, 15, 4); g.fill();
+            g.fillStyle = '#EAE6E0'; g.beginPath(); g.arc(lx, cy + 4, 2.5, 0, Math.PI * 2); g.fill();
+          }
         }, { refont: false });
         return { tex, aspect: w / h };
       };
@@ -607,24 +616,112 @@
       }
       grain(g, w, h, 6, r);
     }),
-    // Woven upholstery: a plain basket weave with a few lighter threads. One image is about 0.25 m.
+    // Woven upholstery: a finer, softer plush basket weave with gentle stitching feel. One image is about 0.25 m.
     weave: (color = '#2f7396') => cachedTex('weave:' + css(color), 256, 256, (g, w, h) => {
-      const r = rng(227), s = 8;
+      const r = rng(227), s = 4;
+      g.fillStyle = shade(color, 0.96); g.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += s) for (let x = 0; x < w; x += s) {
-        const over = (x / s + y / s) % 2 === 0; g.fillStyle = shade(color, (over ? 1.08 : 0.84) + (r() - 0.5) * 0.16); g.fillRect(x, y, s, s);
-        g.fillStyle = 'rgba(0,0,0,.16)'; if (over) g.fillRect(x, y + s - 1.5, s, 1.5); else g.fillRect(x + s - 1.5, y, 1.5, s);
-        g.fillStyle = 'rgba(255,255,255,.10)'; if (over) g.fillRect(x, y, s, 2); else g.fillRect(x, y, 2, s);
+        const over = (x / s + y / s) % 2 === 0; g.fillStyle = shade(color, (over ? 1.05 : 0.91) + (r() - 0.5) * 0.08); g.fillRect(x, y, s, s);
+        g.fillStyle = 'rgba(0,0,0,.09)'; if (over) g.fillRect(x, y + s - 1, s, 1); else g.fillRect(x + s - 1, y, 1, s);
+        g.fillStyle = 'rgba(255,255,255,.07)'; if (over) g.fillRect(x, y, s, 1); else g.fillRect(x, y, 1, s);
       }
-      grain(g, w, h, 14, r);
+      blotches(g, w, h, r, 18, [18, 60], ['0,0,0', '255,255,255']);
+      grain(g, w, h, 10, r);
     }),
-    // A round braided rug seen from above (transparent outside the circle).
+    // Dedicated non-color bump maps (linear data space) so painted surfaces get realistic relief without dark-colour dips.
+    herringboneBump: () => {
+      const t = cachedTex('herring-bump', 512, 512, (g, w, h) => {
+        const u = w / 16, n = 4;
+        g.fillStyle = '#383838'; g.fillRect(0, 0, w, h);
+        const plank = (x, y, pw, ph) => {
+          for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+            const X = x + ox, Y = y + oy; if (X > w || Y > h || X + pw < 0 || Y + ph < 0) continue;
+            g.fillStyle = '#d4d4d4'; g.fillRect(X + 1.5, Y + 1.5, pw - 3, ph - 3);
+            g.fillStyle = '#eaeaea'; g.fillRect(X + 2.5, Y + 2.5, pw - 5, ph - 5);
+          }
+        };
+        for (let k = 0; k < 16; k++) for (let m = 0; m < 2; m++) { const x = k + m * 8, y = k; plank(((x % 16) * u), y * u, n * u, u); plank((((x + n) % 16) * u), ((y + 1 - n + 16) % 16) * u, u, n * u); }
+      });
+      t.colorSpace = window.THREE.NoColorSpace; return t;
+    },
+    weaveBump: () => {
+      const t = cachedTex('weave-bump', 256, 256, (g, w, h) => {
+        const s = 4; g.fillStyle = '#606060'; g.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += s) for (let x = 0; x < w; x += s) {
+          const over = (x / s + y / s) % 2 === 0; g.fillStyle = over ? '#e8e8e8' : '#a8a8a8'; g.fillRect(x + 0.5, y + 0.5, s - 1, s - 1);
+        }
+      });
+      t.colorSpace = window.THREE.NoColorSpace; return t;
+    },
+    braidedBump: () => {
+      const t = cachedTex('braid-bump', 256, 256, (g, w, h) => {
+        const c = w / 2, step = 7.5; g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+        for (let R = c - 4, i = 0; R > 2; R -= step, i++) {
+          const nSt = Math.max(6, Math.round(R * 2 * Math.PI / 8.5));
+          g.fillStyle = '#404040'; g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fill();
+          for (let k = 0; k < nSt; k++) { const a = (k + (i % 2) * 0.5) / nSt * Math.PI * 2; g.save(); g.translate(c + Math.cos(a) * (R - step / 2), c + Math.sin(a) * (R - step / 2)); g.rotate(a + Math.PI / 2 + 0.55); g.fillStyle = '#eaeaea'; g.beginPath(); g.ellipse(0, 0, 4.6, 2.4, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+        }
+      });
+      t.colorSpace = window.THREE.NoColorSpace; return t;
+    },
+    // Cozy Scandinavian geometric woven area rug with subtle weave grain and fringed ends.
+    geoRug: (base = '#f4efe2', a1 = '#2f7fae', a2 = '#f0b90b', a3 = '#e0674e') => cachedTex(`georug:${base}:${a1}:${a2}`, 512, 512, (g, w, h) => {
+      const r = rng(307);
+      g.fillStyle = base; g.fillRect(0, 0, w, h);
+      // subtle woven horizontal yarn ridges
+      for (let y = 0; y < h; y += 3) { g.fillStyle = y % 6 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.04)'; g.fillRect(0, y, w, 1.5); }
+      // outer framed border stripes
+      g.strokeStyle = a1; g.lineWidth = 14; g.strokeRect(20, 20, w - 40, h - 40);
+      g.strokeStyle = a2; g.lineWidth = 6; g.strokeRect(36, 36, w - 72, h - 72);
+      // playful soft diamond trellis in the middle
+      g.save(); g.beginPath(); g.rect(50, 50, w - 100, h - 100); g.clip();
+      g.strokeStyle = 'rgba(47,127,174,.22)'; g.lineWidth = 5;
+      const step = 68;
+      for (let y = -step; y < h + step; y += step) for (let x = -step; x < w + step; x += step) {
+        g.beginPath(); g.moveTo(x, y - step / 2); g.lineTo(x + step / 2, y); g.lineTo(x, y + step / 2); g.lineTo(x - step / 2, y); g.closePath(); g.stroke();
+        g.fillStyle = ((x / step + y / step) % 2 === 0) ? a2 : a3;
+        g.globalAlpha = 0.28; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+      }
+      g.restore();
+      // corner geometric tassels/ticks
+      g.fillStyle = a1; for (const [x, y] of [[20, 20], [w - 40, 20], [20, h - 40], [w - 40, h - 40]]) g.fillRect(x, y, 20, 20);
+      grain(g, w, h, 12, r);
+    }),
+    // Crisp mechanical keyboard keycap plate (top face UV).
+    keyboard: () => cachedTex('keyboard', 512, 192, (g, w, h) => {
+      g.fillStyle = '#252a32'; g.fillRect(0, 0, w, h);
+      const rows = [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5],
+        [1.3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.2],
+        [1.6, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.9],
+        [1.9, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.2],
+        [1.2, 1.2, 1.2, 6.2, 1.2, 1.2, 1.2, 1.2],
+      ];
+      const pad = 12, gap = 5, rh = (h - pad * 2 - gap * (rows.length - 1)) / rows.length;
+      rows.forEach((row, ri) => {
+        const sum = row.reduce((a, b) => a + b, 0), kw = (w - pad * 2 - gap * (row.length - 1)) / sum;
+        let x = pad; const y = pad + ri * (rh + gap);
+        row.forEach((u, ci) => {
+          const bw = kw * u;
+          const isEsc = ri === 0 && ci === 0, isEnter = ri === 2 && ci === row.length - 1, isSpace = ri === 4 && ci === 3;
+          g.fillStyle = isEsc ? '#e03a2f' : isEnter ? '#1f6fae' : isSpace ? '#f8f5ec' : '#ebe8df';
+          g.beginPath(); g.roundRect(x, y, bw, rh, 4); g.fill();
+          g.fillStyle = isEsc || isEnter ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.65)';
+          g.beginPath(); g.roundRect(x + 2, y + 1.5, bw - 4, rh * 0.65, 3); g.fill();
+          if (!isSpace) { g.fillStyle = isEsc || isEnter ? 'rgba(255,255,255,.75)' : 'rgba(40,44,52,.35)'; g.fillRect(x + 6, y + 6, Math.min(12, bw * 0.35), 3); }
+          x += bw + gap;
+        });
+      });
+    }),
+    // A round braided rug seen from above (transparent outside the circle), richer thick toy-like rings.
     braided: (color = '#1E8FC2') => cachedTex('braid:' + css(color), 512, 512, (g, w, h) => {
       const r = rng(229), c = w / 2, step = 15; g.clearRect(0, 0, w, h);
       for (let R = c - 8, i = 0; R > 4; R -= step, i++) {
-        const cream = i === 1 || i === 4 || i === 5, base = cream ? '#f4ead3' : css(color), nSt = Math.max(6, Math.round(R * 2 * Math.PI / 17));
+        const cream = i === 1 || i === 4 || i === 5, bright = i === 2, base = cream ? '#fbf4e2' : bright ? shade(color, 1.15) : css(color), nSt = Math.max(6, Math.round(R * 2 * Math.PI / 17));
         g.fillStyle = shade(base, 0.72); g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fill();
-        for (let k = 0; k < nSt; k++) { const a = (k + (i % 2) * 0.5) / nSt * Math.PI * 2; g.save(); g.translate(c + Math.cos(a) * (R - step / 2), c + Math.sin(a) * (R - step / 2)); g.rotate(a + Math.PI / 2 + 0.55); g.fillStyle = shade(base, 0.92 + r() * 0.2); g.beginPath(); g.ellipse(0, 0, 9.5, 5, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+        for (let k = 0; k < nSt; k++) { const a = (k + (i % 2) * 0.5) / nSt * Math.PI * 2; g.save(); g.translate(c + Math.cos(a) * (R - step / 2), c + Math.sin(a) * (R - step / 2)); g.rotate(a + Math.PI / 2 + 0.55); g.fillStyle = shade(base, 0.92 + r() * 0.18); g.beginPath(); g.ellipse(0, 0, 9.5, 5.2, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.ellipse(0, -1.6, 5, 1.6, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
       }
+      g.strokeStyle = 'rgba(255,255,255,.32)'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, c - 10, 0, Math.PI * 2); g.stroke();
     }),
     // Plain drawing paper: fibres and a warm tone (the look of a station that is still locked).
     drawingPaper: () => cachedTex('drawpaper', 256, 256, (g, w, h) => {
@@ -641,32 +738,69 @@
     }),
   });
 
-  // The robot the team steers in a zoom room (about 1.2 m tall, faces +z). pose(dt, { moving, cheer, still }) animates it.
+  // The robot the team steers in a zoom room (about 1.2 m tall, faces +z). pose(dt, { moving, cheer, still, boop, sprint, lookYaw }) animates it.
   kit.robot = () => {
     const T = window.THREE, g = new T.Group(), body = new T.Group(), head = new T.Group(); g.add(body); body.add(head); head.position.y = 0.86;
-    const white = kit.mat(0xfaf8f2, { rough: 0.32 }), yel = kit.mat(0xffc800, { rough: 0.36 }), ink = kit.mat(0x26262b, { rough: 0.4 }), steel = kit.mat(0xc6cbd0, { rough: 0.3, metal: 0.8 }), red = kit.mat(0xe5322d, { rough: 0.3 });
-    kit.rbox(body, [0.42, 0.4, 0.32], [0, 0.44, 0], yel, 0.12); kit.rbox(body, [0.3, 0.05, 0.24], [0, 0.66, 0], ink, 0.02);
-    kit.rbox(body, [0.44, 0.05, 0.34], [0, 0.3, 0], ink, 0.02);
-    kit.rbox(head, [0.56, 0.42, 0.42], [0, 0.02, 0], white, 0.15); kit.rbox(head, [0.46, 0.28, 0.05], [0, 0.01, 0.195], ink, 0.024);
-    for (const x of [-1, 1]) { const e = kit.cyl(head, 0.07, 0.06, [x * 0.29, 0.02, 0], steel); e.rotation.z = Math.PI / 2; }
-    const glow = new T.MeshBasicMaterial({ color: 0x86f3ff, toneMapped: false }), eyes = [-0.1, 0.1].map(x => { const e = new T.Mesh(new T.CapsuleGeometry(0.026, 0.04, 4, 12), glow); e.position.set(x, 0.035, 0.222); e.scale.z = 0.25; head.add(e); return e; });
-    const smile = new T.Mesh(new T.TorusGeometry(0.045, 0.009, 8, 20, Math.PI), glow); smile.position.set(0, -0.035, 0.222); smile.rotation.z = Math.PI; head.add(smile);
-    kit.cyl(head, 0.013, 0.12, [0, 0.28, 0], steel); const ball = new T.Mesh(new T.SphereGeometry(0.05, 18, 14), red); ball.position.y = 0.36; ball.castShadow = true; head.add(ball);
-    // the badge and a clipboard in the left hand
-    const badge = kit.plane(body, [0.15, 0.1], [0.08, 0.5, 0.162], [0, 0, 0], kit.mat(0xffffff, { map: kit.canvasTexture(192, 128, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f5f9e'; c.fillRect(0, 0, w, 40); c.fillStyle = '#ffd500'; c.beginPath(); c.ellipse(w / 2, 20, 56, 15, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#1c1917'; c.textAlign = 'center'; c.font = '800 22px Raleway, system-ui'; c.fillText('RYBEX', w / 2, 28); c.font = '800 40px Raleway, system-ui'; c.fillText('R-01', w / 2, 96); }), rough: 0.4 })); badge.castShadow = false;
-    const limb = (x, y, h, mat, foot) => { const p = new T.Group(); p.position.set(x, y, 0); body.add(p); kit.rbox(p, [foot ? 0.13 : 0.1, h, foot ? 0.14 : 0.12], [0, -h / 2, 0], mat, 0.045); if (foot) kit.rbox(p, [0.16, 0.08, 0.23], [0, -h + 0.02, 0.03], ink, 0.035); else kit.rbox(p, [0.12, 0.09, 0.14], [0, -h, 0], ink, 0.04); return p; };
-    const legs = [-0.11, 0.11].map(x => limb(x, 0.27, 0.23, steel, true)), arms = [-0.265, 0.265].map(x => limb(x, 0.58, 0.24, white, false));
+    const white = kit.mat(0xfdfbf6, { rough: 0.24 }), yel = kit.mat(0xffcc10, { rough: 0.28 }), ink = kit.mat(0x23252d, { rough: 0.36 }), steel = kit.mat(0xcdd3d8, { rough: 0.24, metal: 0.82 }), red = kit.mat(0xf03830, { rough: 0.22 }), blue = kit.mat(0x1f6fae, { rough: 0.32 });
+    const glassMat = new T.MeshStandardMaterial({ color: 0x1e222b, roughness: 0.08, metal: 0.2 });
+    kit.rbox(body, [0.43, 0.41, 0.33], [0, 0.44, 0], yel, 0.13); kit.rbox(body, [0.3, 0.055, 0.24], [0, 0.66, 0], ink, 0.025);
+    kit.rbox(body, [0.45, 0.055, 0.35], [0, 0.295, 0], ink, 0.025);
+    // cute backpack with battery charge bar LEDs
+    kit.rbox(body, [0.28, 0.26, 0.11], [0, 0.46, -0.19], blue, 0.045);
+    const ledCols = [0x39e58c, 0x39e58c, 0xffe04a], packLeds = ledCols.map((c, i) => { const m = new T.Mesh(new T.BoxGeometry(0.052, 0.028, 0.014), new T.MeshBasicMaterial({ color: c, toneMapped: false })); m.position.set(0, 0.41 + i * 0.052, -0.246); body.add(m); return m; });
+    // head with glossy visor screen, glowing expressive eyes, rosy cheeks, ear cups & springy antenna beacon
+    kit.rbox(head, [0.57, 0.43, 0.43], [0, 0.02, 0], white, 0.16); kit.rbox(head, [0.47, 0.29, 0.05], [0, 0.01, 0.196], glassMat, 0.03);
+    for (const x of [-1, 1]) { const e = kit.cyl(head, 0.078, 0.055, [x * 0.295, 0.02, 0], steel); e.rotation.z = Math.PI / 2; const c = kit.cyl(head, 0.042, 0.068, [x * 0.295, 0.02, 0], blue); c.rotation.z = Math.PI / 2; }
+    const glow = new T.MeshBasicMaterial({ color: 0x86f3ff, toneMapped: false }), cheekMat = new T.MeshBasicMaterial({ color: 0xff8fa3, transparent: true, opacity: 0.72, toneMapped: false });
+    const eyes = [-0.1, 0.1].map(x => { const e = new T.Mesh(new T.CapsuleGeometry(0.028, 0.042, 4, 12), glow); e.position.set(x, 0.038, 0.224); e.scale.z = 0.24; head.add(e); return e; });
+    const cheeks = [-0.165, 0.165].map(x => { const c = new T.Mesh(new T.CircleGeometry(0.026, 16), cheekMat); c.position.set(x, -0.028, 0.224); head.add(c); return c; });
+    const smile = new T.Mesh(new T.TorusGeometry(0.046, 0.0095, 8, 20, Math.PI), glow); smile.position.set(0, -0.035, 0.224); smile.rotation.z = Math.PI; head.add(smile);
+    const ant = new T.Group(); ant.position.set(0, 0.22, 0); head.add(ant);
+    kit.cyl(ant, 0.028, 0.028, [0, 0.014, 0], ink); kit.cyl(ant, 0.013, 0.13, [0, 0.08, 0], steel);
+    const beaconMat = new T.MeshStandardMaterial({ color: 0xff4238, emissive: 0xff4238, emissiveIntensity: 0.35, roughness: 0.18 });
+    const ball = new T.Mesh(new T.SphereGeometry(0.056, 20, 14), beaconMat); ball.position.y = 0.165; ball.castShadow = true; ant.add(ball);
+    // badge on chest + shoulder collars + rounded sneaker shoes + clipboard
+    const badge = kit.plane(body, [0.155, 0.105], [0.08, 0.495, 0.168], [0, 0, 0], kit.mat(0xffffff, { map: kit.canvasTexture(192, 128, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f5f9e'; c.fillRect(0, 0, w, 40); c.fillStyle = '#ffd500'; c.beginPath(); c.ellipse(w / 2, 20, 56, 15, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#1c1917'; c.textAlign = 'center'; c.font = '800 22px Raleway, system-ui'; c.fillText('RYBEX', w / 2, 28); c.font = '800 40px Raleway, system-ui'; c.fillText('R-01', w / 2, 96); }), rough: 0.35 })); badge.castShadow = false;
+    const limb = (x, y, h, mat, foot) => {
+      const p = new T.Group(); p.position.set(x, y, 0); body.add(p);
+      if (!foot) { const sh = new T.Mesh(new T.SphereGeometry(0.068, 14, 12), steel); sh.castShadow = true; p.add(sh); }
+      kit.rbox(p, [foot ? 0.13 : 0.1, h, foot ? 0.14 : 0.12], [0, -h / 2, 0], mat, 0.045);
+      if (foot) { kit.rbox(p, [0.165, 0.06, 0.24], [0, -h + 0.032, 0.032], ink, 0.028); kit.rbox(p, [0.175, 0.028, 0.25], [0, -h - 0.008, 0.032], white, 0.012); }
+      else kit.rbox(p, [0.122, 0.095, 0.14], [0, -h, 0], ink, 0.042);
+      return p;
+    };
+    const legs = [-0.115, 0.115].map(x => limb(x, 0.27, 0.23, steel, true)), arms = [-0.275, 0.275].map(x => limb(x, 0.58, 0.24, white, false));
     const clip = new T.Group(); clip.position.set(0.02, -0.25, 0.11); clip.rotation.set(-1.15, 0, 0.12); arms[1].add(clip);
-    kit.box(clip, [0.19, 0.012, 0.25], [0, 0, 0], kit.mat(0x9a6233, { rough: 0.6 })); kit.box(clip, [0.165, 0.004, 0.21], [0, 0.008, 0.01], kit.mat(0xfdfcf7, { rough: 0.85 })); kit.box(clip, [0.07, 0.016, 0.03], [0, 0.012, -0.105], steel);
-    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    let t = 0, sw = 0, blink = 2.4;
-    return { group: g, pose(dt, { moving = false, cheer = 0, still = false } = {}) {
+    kit.rbox(clip, [0.195, 0.014, 0.255], [0, 0, 0], kit.mat(0x9a6233, { rough: 0.52 }), 0.005); kit.box(clip, [0.168, 0.005, 0.212], [0, 0.009, 0.01], kit.mat(0xfdfcf7, { rough: 0.85 })); kit.rbox(clip, [0.072, 0.018, 0.03], [0, 0.014, -0.105], steel, 0.005);
+    g.traverse(o => { if (o.isMesh && o.material !== glow && o.material !== cheekMat) o.castShadow = true; });
+    let t = 0, sw = 0, blink = 2.4, prevMove = false, popSq = 0;
+    return { group: g, body, get jumpY() { return Math.max(0, body.position.y); }, pose(dt, { moving = false, cheer = 0, still = false, boop = 0, sprint = false, lookYaw = 0 } = {}) {
       if (still) { arms[1].rotation.x = -0.75; return; }
-      t += dt; sw += ((moving ? 1 : 0) - sw) * Math.min(1, dt * 9); blink -= dt; if (blink < 0) blink = 2.2 + (t * 7.3 % 1) * 2.6;
-      const k = Math.sin(t * 13) * sw, up = Math.min(1, cheer * 2.2);
-      legs[0].rotation.x = k * 0.75; legs[1].rotation.x = -k * 0.75; arms[0].rotation.x = -k * 0.7 - up * 2.7; arms[1].rotation.x = -0.75 - up * 1.9; arms[0].rotation.z = -up * 0.25;
-      body.position.y = Math.abs(Math.cos(t * 13)) * 0.035 * sw + Math.abs(Math.sin(cheer * 9.4)) * 0.32 * up; body.rotation.z = Math.sin(t * 13) * 0.045 * sw;
-      head.rotation.y = Math.sin(t * 0.9) * 0.16 * (1 - sw); head.position.y = 0.86 + Math.sin(t * 2.1) * 0.008; eyes.forEach(e => { e.scale.y = blink < 0.12 ? 0.12 : 1; });
+      const rate = sprint ? 17.5 : 13;
+      if (moving && !prevMove) popSq = 1; prevMove = moving;
+      popSq = Math.max(0, popSq - dt * 4.2);
+      t += dt; sw += ((moving ? 1 : 0) - sw) * Math.min(1, dt * 10); blink -= dt; if (blink < 0) blink = 2.2 + (t * 7.3 % 1) * 2.6;
+      const k = Math.sin(t * rate) * sw, up = Math.min(1, Math.max(cheer * 2.2, boop * 2.6));
+      const jumpH = Math.abs(Math.sin(cheer * 9.4)) * 0.34 * Math.min(1, cheer * 2.2) + Math.sin(Math.min(1, boop) * Math.PI) * 0.36;
+      legs[0].rotation.x = k * (sprint ? 0.95 : 0.78); legs[1].rotation.x = -k * (sprint ? 0.95 : 0.78);
+      arms[0].rotation.x = -k * (sprint ? 0.92 : 0.72) - up * 2.8; arms[1].rotation.x = -0.75 - up * 1.95; arms[0].rotation.z = -up * 0.3;
+      body.position.y = Math.abs(Math.cos(t * rate)) * (sprint ? 0.055 : 0.038) * sw + jumpH;
+      body.rotation.x = sw * (sprint ? 0.16 : 0.075);
+      body.rotation.z = Math.sin(t * rate) * (sprint ? 0.065 : 0.048) * sw;
+      const sq = Math.sin(popSq * Math.PI) * 0.1 + (boop > 0 ? Math.sin(boop * Math.PI * 2) * 0.08 * boop : 0);
+      body.scale.set(1 - sq * 0.45, 1 + sq * 0.65, 1 - sq * 0.45);
+      const idleLook = Math.sin(t * 0.9) * 0.18 * (1 - sw);
+      head.rotation.y += ((lookYaw || idleLook) - head.rotation.y) * Math.min(1, dt * 6);
+      head.rotation.z = -Math.sin(t * rate) * 0.035 * sw;
+      head.position.y = 0.86 + Math.sin(t * 2.2) * 0.01;
+      ant.rotation.x = -sw * (sprint ? 0.38 : 0.18) + Math.sin(t * 6) * 0.08;
+      ant.rotation.z = Math.sin(t * 5.2) * 0.12 * (0.4 + up);
+      beaconMat.emissive.setHex(up > 0.2 ? 0xffd500 : moving ? 0xff922b : 0xff4238);
+      beaconMat.emissiveIntensity = 0.28 + (up > 0.2 ? 0.65 : 0.2 * (0.5 + 0.5 * Math.sin(t * 4.5)));
+      const happy = up > 0.25;
+      eyes.forEach(e => { e.scale.y = blink < 0.12 ? 0.12 : happy ? 0.42 : 1; e.scale.x = happy ? 1.25 : 1; });
+      cheeks.forEach(c => { c.material.opacity = happy ? 0.95 : 0.6; });
+      packLeds.forEach((m, i) => { m.material.color.setHex(Math.sin(t * 4 + i * 1.4) > -0.25 || moving ? ledCols[i] : 0x1b3a3a); });
     } };
   };
 
@@ -752,14 +886,15 @@
   };
   Object.assign(kit, { paint });
   Object.assign(kit.prop, {
-    // Office swivel chair into batches: b.dark (seat, back, arms) and b.metal (column, star base). Faces +z at rotY 0.
+    // Office swivel chair into batches: b.dark (plush seat, curved back, T-arms) and b.metal (column, star base, casters). Faces +z at rotY 0.
     chair(b, [x, z], rotY = 0) {
       const at = frameAt(x, z, rotY), r = [0, rotY, 0];
-      b.dark.rbox([0.5, 0.08, 0.48], at(0, 0.48, 0), r, 0.03);  // upholstery: soft edges
-      const back = new window.THREE.RoundedBoxGeometry(0.46, 0.56, 0.06, 2, 0.028); back.rotateX(-0.12); back.rotateY(rotY); b.dark.add(back, at(0, 0.86, -0.25));
-      for (const sx of [-0.26, 0.26]) b.dark.box([0.05, 0.03, 0.26], at(sx, 0.67, 0.02), r).box([0.03, 0.18, 0.03], at(sx, 0.58, -0.04), r);
-      b.metal.cyl(0.028, 0.028, 0.34, at(0, 0.28, 0)).cyl(0.04, 0.04, 0.08, at(0, 0.14, 0));
-      for (let k = 0; k < 5; k++) { const a = rotY + k * Math.PI * 2 / 5, ex = Math.sin(a) * 0.28, ez = Math.cos(a) * 0.28; b.metal.rod([x, 0.09, z], [x + ex, 0.06, z + ez], 0.018, 6).cyl(0.025, 0.025, 0.03, [x + ex, 0.025, z + ez], [Math.PI / 2, a, 0], 8); }
+      b.dark.rbox([0.52, 0.09, 0.49], at(0, 0.48, 0), r, 0.038);  // plush bevelled upholstery
+      const back = new window.THREE.RoundedBoxGeometry(0.47, 0.54, 0.075, 3, 0.036); back.rotateX(-0.14); back.rotateY(rotY); b.dark.add(back, at(0, 0.87, -0.24));
+      const head = new window.THREE.RoundedBoxGeometry(0.32, 0.11, 0.06, 2, 0.028); head.rotateX(-0.12); head.rotateY(rotY); b.dark.add(head, at(0, 1.15, -0.275));
+      for (const sx of [-0.265, 0.265]) { b.dark.rbox([0.056, 0.034, 0.27], at(sx, 0.675, 0.02), r, 0.015); b.metal.rbox([0.026, 0.19, 0.032], at(sx, 0.575, -0.035), r, 0.008); }
+      b.metal.cyl(0.03, 0.03, 0.34, at(0, 0.28, 0)).cyl(0.048, 0.052, 0.07, at(0, 0.135, 0)).rbox([0.28, 0.03, 0.26], at(0, 0.43, 0), r, 0.01);
+      for (let k = 0; k < 5; k++) { const a = rotY + k * Math.PI * 2 / 5, ex = Math.sin(a) * 0.29, ez = Math.cos(a) * 0.29; b.metal.rod([x, 0.1, z], [x + ex, 0.065, z + ez], 0.019, 8).cyl(0.028, 0.028, 0.036, [x + ex, 0.028, z + ez], [Math.PI / 2, a, 0], 10); }
     },
     // Potted plant: b.pot and b.leaf batches (materials from kit.plantMaterials()). h = overall height. The seed picks
     // the kind (odd: snake plant, even: broadleaf fig) and the pot's painted style; every leaf is a curved, midrib-folded
@@ -881,13 +1016,15 @@
       pic.castShadow = false;
       return pic;
     },
-    // A desk monitor: bezel and stand into batch bDark, the screen as a self-lit plane (drawFn). Faces +z at rotY 0.
+    // A desk monitor: bevelled bezel, webcam dot, tiny power LED and rounded stand into batch bDark, the screen as a self-lit plane (drawFn). Faces +z at rotY 0.
     // Returns the screen mesh. [x, y, z] is the desk-top point under the stand.
     monitor(parent, bDark, [x, y, z], rotY, drawFn, [w, h] = [0.56, 0.33]) {
-      const at = frameAt(x, z, rotY), r = [0, rotY, 0];
-      bDark.box([0.22, 0.015, 0.16], at(0, y + 0.008, 0), r).box([0.05, 0.16, 0.03], at(0, y + 0.09, -0.02), r);
-      bDark.rbox([w + 0.03, h + 0.03, 0.03], at(0, y + 0.17 + h / 2, 0), r, 0.008);
-      const p = at(0, y + 0.17 + h / 2, 0.0155);
+      const T = window.THREE, at = frameAt(x, z, rotY), r = [0, rotY, 0];
+      bDark.rbox([0.23, 0.016, 0.17], at(0, y + 0.008, 0), r, 0.007).rbox([0.048, 0.18, 0.028], at(0, y + 0.095, -0.022), r, 0.008);
+      bDark.rbox([w + 0.036, h + 0.044, 0.032], at(0, y + 0.172 + h / 2, 0), r, 0.01);
+      const led = new T.Mesh(new T.SphereGeometry(0.0045, 8, 6), new T.MeshBasicMaterial({ color: 0x39e58c, toneMapped: false }));
+      led.position.set(...at(w / 2 - 0.015, y + 0.16, 0.017)); parent.add(led);
+      const p = at(0, y + 0.176 + h / 2, 0.0168);
       return kit.screenPlane(parent, [w, h], p, rotY, drawFn);
     },
   });
@@ -900,13 +1037,13 @@
     const s = new T.Scene(), made = [];
     const lin = (r, g, b, side = T.BackSide) => { const m = new T.MeshBasicMaterial({ side, fog: false }); m.color.setRGB(r, g, b, T.LinearSRGBColorSpace); made.push(m); return m; };
     const add = (geo, mat, [x, y, z], ry = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; s.add(m); made.push(geo); return m; };
-    const wall = lin(0.42, 0.42, 0.41);
-    add(new T.BoxGeometry(22, 8, 22), [wall, wall, lin(0.2, 0.2, 0.195), lin(0.09, 0.085, 0.08), wall, wall], [0, 1.5, 0]);
-    const strip = lin(15, 14.6, 13.8, T.DoubleSide);
-    for (const x of [-6, -2, 2, 6]) add(new T.BoxGeometry(0.16, 0.05, 6), strip, [x, 5.3, 0]);
-    add(new T.PlaneGeometry(9, 2.6), lin(3.2, 3.1, 2.85, T.DoubleSide), [Math.sin(az) * 10.6, 2.6, Math.cos(az) * 10.6], az);
-    add(new T.PlaneGeometry(22, 0.9), lin(0.62, 0.62, 0.6, T.DoubleSide), [-Math.sin(az) * 10.8, 1.2, -Math.cos(az) * 10.8], az);
-    const pm = new T.PMREMGenerator(renderer), rt = pm.fromScene(s, 0.035, 0.1, 40);
+    const wall = lin(0.46, 0.5, 0.54);
+    add(new T.BoxGeometry(22, 8, 22), [wall, wall, lin(0.32, 0.39, 0.48), lin(0.14, 0.11, 0.085), wall, wall], [0, 1.5, 0]);
+    const strip = lin(17, 16.2, 14.4, T.DoubleSide);
+    for (const x of [-6, -2, 2, 6]) add(new T.BoxGeometry(0.22, 0.05, 6.5), strip, [x, 5.3, 0]);
+    add(new T.PlaneGeometry(10, 3.2), lin(4.2, 3.8, 3.1, T.DoubleSide), [Math.sin(az) * 10.6, 2.8, Math.cos(az) * 10.6], az);
+    add(new T.PlaneGeometry(14, 2.4), lin(1.15, 1.55, 2.1, T.DoubleSide), [-Math.sin(az) * 10.7, 2.4, -Math.cos(az) * 10.7], az); // cool sky bounce opposite the sun
+    const pm = new T.PMREMGenerator(renderer), rt = pm.fromScene(s, 0.03, 0.1, 40);
     pm.dispose(); made.forEach(o => o.dispose());
     return rt;
   }
@@ -1088,11 +1225,23 @@
     const foot = el('footer', { class: 'room-panel-foot' }, [backBtn, todoEl, onwardBtn, homeBtn]);
     if (opts.gate && !flat) { navEl.prepend(onwardBtn); fullBtn.hidden = true; homeBtn.hidden = false; rootEl.classList.add('is-wizard-3d'); }
     const panel = el('section', { class: 'room-panel', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': titleEl.id, hidden: true }, [head, doEl, body, foot]);
-    rootEl.append(hint, bar, panel, liveEl);
+    // Arrival prompt (zoom rooms): waits for a user click at the desk before opening the exercise panel.
+    const arriveTitle = el('span', { class: 'room-arrive-title' });
+    const arriveOpenBtn = el('button', { type: 'button', class: 'room-arrive-open' }, `${L.arriveOpen} \u2192`);
+    const arriveBackBtn = el('button', { type: 'button', class: 'room-arrive-back' }, `\u2190 ${L.arriveBack}`);
+    const arriveEl = el('div', { class: 'room-arrive', hidden: true }, [arriveBackBtn, arriveTitle, arriveOpenBtn]);
+    rootEl.append(hint, bar, panel, arriveEl, liveEl);
     host.append(rootEl);
     setPanels(opts.panels || {});
 
-    let station = 'none', disposed = false, pendingOpen = 0;
+    let station = 'none', arrived = null, disposed = false, pendingOpen = 0;
+    const setArrived = s => {
+      arrived = s && STATIONS.includes(s) ? s : null;
+      rootEl.dataset.roomArrived = arrived || 'none';
+      arriveEl.hidden = !arrived;
+      if (arrived) arriveTitle.textContent = `${numOf(arrived)}. ${titleOf(arrived)}`;
+      hint.classList.toggle('is-gone', station !== 'none' || !!arrived);
+    };
     const handle = { open, close, setPanels, setData, refresh: () => { if (!disposed) progress(); }, status: 'loading', dispose, _debug: { cameraPos: () => null, project: () => null, info: () => null, labels: () => null, room: () => null } };
     live.set(host, handle);
     const setStatus = s => { handle.status = s; rootEl.dataset.roomStatus = s; };
@@ -1179,7 +1328,7 @@
       if (s !== station) setFull(false);
       // Flat wizard: the panel is in the page flow, so a move to another station starts at its top (as a sub-step does).
       const moved = flat && station !== 'none' && s !== station;
-      station = s; rootEl.dataset.roomStation = s; seen.add(s); progress(); body.scrollTop = 0;
+      station = s; rootEl.dataset.roomStation = s; setArrived(null); seen.add(s); progress(); body.scrollTop = 0;
       for (const k of STATIONS) { slots[k].hidden = k !== s; btns[k].setAttribute('aria-pressed', String(k === s)); }
       titleEl.textContent = titleOf(s);
       panel.hidden = false; hint.classList.add('is-gone');
@@ -1192,19 +1341,29 @@
       if (onOpen) onOpen(s);
       if (gateNow) progress();
     }
-    function open(s) { if (!STATIONS.includes(s) || !allowed(s)) { if (STATIONS.includes(s)) refuse(s); return; } if (g3) g3.glideTo(s); show(s); }
-    // User-initiated: glide first, open on arrival (at once when there is no 3D view).
+    function open(s) { if (!STATIONS.includes(s) || !allowed(s)) { if (STATIONS.includes(s)) refuse(s); return; } setArrived(null); if (g3) g3.glideTo(s); show(s); }
+    // User-initiated: in zoom rooms glide to the desk and WAIT for a click to open the exercise;
+    // clicking the same station again (or its "Otwórz zadanie" button) opens it immediately.
     // A locked station (wizard): say which station comes first and point at it.
     function refuse(s) { const fr = frontier(); liveEl.textContent = L.locked + (fr ? `${numOf(fr)}. ${titleOf(fr)}` : ''); if (fr) { const b = btns[fr]; b.classList.remove('is-pulse'); void b.offsetWidth; b.classList.add('is-pulse'); } }
     function visit(s) {
       clearTimeout(pendingOpen);
       if (!allowed(s)) { refuse(s); return; }
       if (!g3) { show(s); return; }
+      if (g3.zoom) {
+        if (arrived === s) { show(s); return; }
+        setArrived(null);
+        const ms = g3.glideTo(s);
+        const waitMs = Math.max(0, ms - 1000);
+        if (waitMs <= 0) setArrived(s); else pendingOpen = setTimeout(() => { if (!disposed && station === 'none') setArrived(s); }, waitMs);
+        return;
+      }
       const ms = g3.glideTo(s);
       if (ms <= 0) show(s); else pendingOpen = setTimeout(() => { if (!disposed) show(s); }, ms);
     }
     function close() {
       clearTimeout(pendingOpen);
+      setArrived(null);
       if (station === 'none' || flat) return;
       setFull(false);
       const was = station, focusBack = panel.contains(document.activeElement) || document.activeElement === document.body;
@@ -1237,8 +1396,13 @@
     on(onwardBtn, 'click', () => { if (onwardBtn.disabled) return; if (gateNow && subNext != null && subGo) { subGo(subNext); body.scrollTop = 0; if (flat) rootEl.scrollIntoView({ block: 'start' }); return; } if (onwardTo) open(onwardTo); else if (gateNow && finishGo) { close(); finishGo(); } else close(); });
     on(backBtn, 'click', () => { if (gateNow && subBack != null && subGo) { subGo(subBack); body.scrollTop = 0; return; } const i = STATIONS.indexOf(station); if (i > 0) open(STATIONS[i - 1]); });
     on(guideBtn, 'click', () => { if (guideTo) visit(guideTo); else if (gateNow && finishGo) finishGo(); });
+    on(arriveOpenBtn, 'click', () => { if (arrived) show(arrived); });
+    on(arriveBackBtn, 'click', () => { clearTimeout(pendingOpen); setArrived(null); if (g3 && g3.glideHome) g3.glideHome(); });
     on(window, 'keydown', e => {
-      if (e.key !== 'Escape' || station === 'none' || e.defaultPrevented || flat) return;
+      if (flat) return;
+      if (e.key === 'Escape' && station === 'none' && arrived && !e.defaultPrevented) { e.preventDefault(); clearTimeout(pendingOpen); setArrived(null); if (g3 && g3.glideHome) g3.glideHome(); return; }
+      if ((e.key === 'Enter' || e.key === ' ') && station === 'none' && arrived && !editable(e.target) && !(e.target && e.target.closest && e.target.closest('button')) && !e.defaultPrevented) { e.preventDefault(); show(arrived); return; }
+      if (e.key !== 'Escape' || station === 'none' || e.defaultPrevented) return;
       const a = document.activeElement;
       if (a && a !== document.body && !rootEl.contains(a)) return;
       // Wizard in 3D has no full-screen toggle (fullBtn hidden): leaving full screen would strand the task in the narrow side
@@ -1377,14 +1541,16 @@
       };
       for (const k of STATIONS) { const st = api.byKey[k]; if (st && st.view && (Z ? blocked(...st.spot) : blocked(st.view.pos[0], st.view.pos[2]))) console.warn(`Rooms: "${track}" station "${k}" view position is blocked by a collider or the walls.`); }
       const keys = new Set();
+      let sprintHeld = false;
       const MOVE = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
       lon(window, 'keydown', e => {
+        if (e.key === 'Shift') { sprintHeld = true; return; }
         const k = MOVE[e.key.toLowerCase()];
         if (!k || e.ctrlKey || e.metaKey || e.altKey || editable(e.target) || panel.contains(e.target) || (e.target !== document.body && !rootEl.contains(e.target) && e.target !== document.documentElement)) return;
-        e.preventDefault(); keys.add(k); glide = null; if (Z) { path = null; if (station === 'none') api.glideHome(); } clearTimeout(pendingOpen); rootEl.classList.add('room-walked');
+        e.preventDefault(); keys.add(k); glide = null; if (Z) { path = null; setArrived(null); if (station === 'none') api.glideHome(); } clearTimeout(pendingOpen); rootEl.classList.add('room-walked');
       });
-      lon(window, 'keyup', e => { const k = MOVE[e.key.toLowerCase()]; if (k) keys.delete(k); });
-      lon(window, 'blur', () => keys.clear());
+      lon(window, 'keyup', e => { if (e.key === 'Shift') { sprintHeld = false; return; } const k = MOVE[e.key.toLowerCase()]; if (k) keys.delete(k); });
+      lon(window, 'blur', () => { keys.clear(); sprintHeld = false; });
 
       // Glides: walk (straight line with collision) or view (fly to a station view, no collision).
       let glide = null;
@@ -1407,7 +1573,7 @@
       };
       // ---- zoom rooms: the overview camera, the robot, its paths, and the look of locked stations ----
       let drag = null, hover = null; // the pointer (see below)
-      let path = null, shot = null, zaz = Z ? Z.az : 0, zel = Z ? Z.el : 0, cheer = 0, bot = null, setLooks = () => {}, celebrate = () => {}, zTick = () => {};
+      let path = null, shot = null, zaz = Z ? Z.az : 0, zel = Z ? Z.el : 0, tZaz = zaz, tZel = zel, cheer = 0, boop = 0, bot = null, botMeshes = new Set(), botBlob = null, tapRipple = null, boopFn = () => {}, setLooks = () => {}, celebrate = () => {}, zTick = () => {};
       if (Z) {
         api.zoom = true; pos.y = EYE; let stir = 4;
         if (soft) scene.traverse(o => { // fewer and simpler shaders, no fine relief: it would not show at this size
@@ -1444,37 +1610,103 @@
         api.walkTo = (x, z, secs, face) => { const p = route([pos.x, pos.z], nearest([x, z])); if (!p) return false; path = { p, face, v: secs ? Math.max(2.6, lenOf([pos.x, pos.z], p) / secs) : 3 }; return true; };
 
         bot = kit.robot(); bot.group.scale.setScalar(1.05); scene.add(bot.group); bot.group.position.set(pos.x, 0, pos.z); bot.group.rotation.y = Z.az;
-        // The way to the next station: a row of dots on the floor and a ring where the robot will stop.
-        const dots = new T.InstancedMesh(new T.CircleGeometry(0.055, 18).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false }), 48), m4 = new T.Matrix4();
+        bot.group.traverse(o => { if (o.isMesh) { botMeshes.add(o); pickables.push(o); } });
+        // Soft contact blob shadow right under the robot (scales down & fades as the robot hops).
+        const blobTex = (() => {
+          const n = 64, c = document.createElement('canvas'); c.width = c.height = n;
+          const gr = c.getContext('2d').createRadialGradient(n / 2, n / 2, 2, n / 2, n / 2, n / 2);
+          gr.addColorStop(0, 'rgba(20,30,40,0.48)'); gr.addColorStop(0.55, 'rgba(20,30,40,0.18)'); gr.addColorStop(1, 'rgba(20,30,40,0)');
+          const ctx = c.getContext('2d'); ctx.fillStyle = gr; ctx.fillRect(0, 0, n, n);
+          const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+        })();
+        botBlob = new T.Mesh(new T.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+        botBlob.position.set(pos.x, 0.018, pos.z); botBlob.renderOrder = 3; scene.add(botBlob);
+        // Click-to-walk floor ripple indicator + hover station halo ring.
+        const ripMesh = new T.Mesh(new T.RingGeometry(0.18, 0.25, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x1e8fc2, transparent: true, opacity: 0, depthWrite: false }));
+        ripMesh.visible = false; ripMesh.renderOrder = 5; scene.add(ripMesh);
+        let ripT = 9;
+        tapRipple = (x, z) => { if (reducedMotion) return; ripMesh.position.set(x, 0.036, z); ripMesh.scale.setScalar(0.35); ripMesh.visible = true; ripT = 0; };
+        const hoverRing = new T.Mesh(new T.RingGeometry(0.58, 0.72, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd500, transparent: true, opacity: 0, depthWrite: false }));
+        hoverRing.visible = false; hoverRing.renderOrder = 4; scene.add(hoverRing);
+        // Footstep dust puffs (pooled spheres rising & fading softly behind the robot).
+        const DN = 18, dust = new T.InstancedMesh(new T.IcosahedronGeometry(0.065, 1), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }), DN);
+        const dustP = Array.from({ length: DN }, () => ({ t: 9, x: 0, y: 0, z: 0, vx: 0, vz: 0, s: 1 }));
+        let dustI = 0, dustAcc = 0; dust.count = DN; dust.frustumCulled = false; dust.renderOrder = 4; dust.visible = !reducedMotion && !soft;
+        const dO = new T.Object3D(); dO.scale.setScalar(0.0001); dO.updateMatrix();
+        for (let i = 0; i < DN; i++) dust.setMatrixAt(i, dO.matrix); dust.instanceMatrix.needsUpdate = true;
+        scene.add(dust);
+        const spawnDust = (x, z, spread = 0.08) => {
+          if (reducedMotion || soft) return;
+          const p = dustP[dustI]; dustI = (dustI + 1) % DN;
+          const a = Math.random() * 6.28;
+          p.t = 0; p.x = x + Math.cos(a) * spread; p.y = 0.06; p.z = z + Math.sin(a) * spread;
+          p.vx = Math.cos(a) * 0.28; p.vz = Math.sin(a) * 0.28; p.s = 0.65 + Math.random() * 0.55;
+        };
+        // The way to the next station: marching breadcrumb dots on the floor, a bobbing golden ring, and orbiting pips.
+        const dots = new T.InstancedMesh(new T.CircleGeometry(0.06, 18).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94, depthWrite: false }), 48), m4 = new T.Matrix4(), dotPos = [];
         dots.count = 0; dots.frustumCulled = false; dots.renderOrder = 4; scene.add(dots);
-        const ring = new T.Mesh(new T.RingGeometry(0.4, 0.5, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd500, transparent: true, opacity: 0.95, depthWrite: false })); ring.visible = false; ring.renderOrder = 4; scene.add(ring);
+        const ring = new T.Mesh(new T.RingGeometry(0.42, 0.53, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd500, transparent: true, opacity: 0.95, depthWrite: false })); ring.visible = false; ring.renderOrder = 4; scene.add(ring);
+        const pips = Array.from({ length: 3 }, () => { const m = new T.Mesh(new T.OctahedronGeometry(0.06, 0), new T.MeshBasicMaterial({ color: 0xffe55c, toneMapped: false })); m.visible = false; m.renderOrder = 5; scene.add(m); return m; });
         let states = null, target = null, dirty = true;
         const drawDots = () => {
-          dirty = false; const st = target && api.byKey[target]; let n = 0; ring.visible = !!st;
-          if (st) { ring.position.set(st.spot[0], 0.034, st.spot[1]); const p = route([pos.x, pos.z], st.spot) || []; let a = [pos.x, pos.z], left = 0.75; for (const c of p) { const l = Math.hypot(c[0] - a[0], c[1] - a[1]); let d = left; for (; d < l && n < 48; d += 0.36) dots.setMatrixAt(n++, m4.makeTranslation(a[0] + (c[0] - a[0]) * d / l, 0.03, a[1] + (c[1] - a[1]) * d / l)); left = d - l; a = c; } }
+          dirty = false; dotPos.length = 0; const st = target && api.byKey[target]; let n = 0; ring.visible = !!st;
+          if (st) { ring.position.set(st.spot[0], 0.034, st.spot[1]); const p = route([pos.x, pos.z], st.spot) || []; let a = [pos.x, pos.z], left = 0.72; for (const c of p) { const l = Math.hypot(c[0] - a[0], c[1] - a[1]); let d = left; for (; d < l && n < 48; d += 0.36) { const px = a[0] + (c[0] - a[0]) * d / l, pz = a[1] + (c[1] - a[1]) * d / l; dotPos.push([px, pz]); dots.setMatrixAt(n++, m4.makeTranslation(px, 0.032, pz)); } left = d - l; a = c; } }
           dots.count = n; dots.instanceMatrix.needsUpdate = true;
         };
 
-        // Locked = drawing paper. The real materials wait next to the mesh and come back when the station opens.
-        const blank = new T.MeshStandardMaterial({ color: 0xffffff, map: kit.tile(tex.drawingPaper(), 1), roughness: 0.95 }), looks = {};
-        for (const k of STATIONS) { const st = api.byKey[k]; if (!st) continue; const list = []; for (const m of st.meshes || []) m.traverse(o => { if (o.isMesh) list.push({ o, m: o.material, ic: o.instanceColor || null, vis: o.visible }); }); looks[k] = { list, locked: false, pop: 0 }; }
+        // Locked stations keep ALL their real textures and colors, just gently dimmed ("waiting in line / powered down"),
+        // so students never mistake them for blank/missing textures. Cloned dim materials are cached and disposed cleanly.
+        const dimCache = new Map(), dimTint = new T.Color(0x9ca6b2), looks = {};
+        const dimMat = m => {
+          if (!m) return m;
+          if (Array.isArray(m)) return m.map(dimMat);
+          let c = dimCache.get(m);
+          if (!c) {
+            c = m.clone();
+            if (c.color) c.color.multiply(dimTint);
+            if (c.emissiveIntensity != null) c.emissiveIntensity = 0;
+            if (c.roughness != null) c.roughness = Math.max(c.roughness, 0.72);
+            dimCache.set(m, c);
+          }
+          return c;
+        };
+        for (const k of STATIONS) { const st = api.byKey[k]; if (!st) continue; const list = []; for (const m of st.meshes || []) m.traverse(o => { if (o.isMesh) list.push({ o, m: o.material, dm: dimMat(o.material), vis: o.visible }); }); looks[k] = { list, locked: false, pop: 0 }; }
         const setLook = (k, locked) => {
           const L = looks[k]; if (!L || L.locked === locked) return false; L.locked = locked;
-          for (const it of L.list) { const see = [].concat(it.m).some(m => m.transparent); it.o.material = locked ? blank : it.m; if (it.ic) it.o.instanceColor = locked ? null : it.ic; it.o.visible = it.vis && !(locked && see); }
+          for (const it of L.list) {
+            const additive = [].concat(it.m).some(m => m && m.blending === T.AdditiveBlending);
+            it.o.material = locked ? it.dm : it.m;
+            it.o.visible = it.vis && !(locked && additive);
+          }
           return true;
         };
-        local.off.push(() => { for (const k in looks) setLook(k, false); blank.map.dispose(); blank.dispose(); });
+        local.off.push(() => { for (const k in looks) setLook(k, false); for (const c of dimCache.values()) c.dispose(); dimCache.clear(); });
 
-        // Paper confetti over a station that has just been finished.
-        const N = 70, bits = new T.InstancedMesh(new T.PlaneGeometry(0.09, 0.06), new T.MeshBasicMaterial({ side: T.DoubleSide }), N), fly = [], O = new T.Object3D(), COL = [0xffd500, 0x1e8fc2, 0x00a651, 0xe5322d, 0x7a5ac2, 0xffffff]; let flyT = 9;
+        // Paper confetti & golden sparkles over a station that has just been finished (or unlocked).
+        const N = 84, bits = new T.InstancedMesh(new T.PlaneGeometry(0.1, 0.065), new T.MeshBasicMaterial({ side: T.DoubleSide }), N), fly = [], O = new T.Object3D(), COL = [0xffd500, 0x1e8fc2, 0x00a651, 0xe5322d, 0x7a5ac2, 0xff92b2, 0xffffff]; let flyT = 9;
         for (let i = 0; i < N; i++) bits.setColorAt(i, new T.Color(COL[i % COL.length])); bits.visible = false; bits.frustumCulled = false; scene.add(bits);
-        celebrate = k => { const st = api.byKey[k]; if (reducedMotion || !st) return; const r = kit.rng(STATIONS.indexOf(k) + 5); fly.length = 0; for (let i = 0; i < N; i++) { const a = r() * 6.28, v = 0.5 + r() * 1.6; fly.push({ p: [st.anchor[0], st.anchor[1] + 0.4, st.anchor[2]], v: [Math.cos(a) * v, 2.4 + r() * 2.4, Math.sin(a) * v], r: r() * 6 }); } flyT = 0; cheer = 1; bits.visible = true; };
+        const burstAt = (x, y, z, count = N, power = 1, seed = 5) => {
+          if (reducedMotion) return;
+          const r = kit.rng(seed); fly.length = 0;
+          for (let i = 0; i < count; i++) { const a = r() * 6.28, v = (0.55 + r() * 1.75) * power; fly.push({ p: [x, y, z], v: [Math.cos(a) * v, (2.2 + r() * 2.5) * power, Math.sin(a) * v], r: r() * 6, sp: 4 + r() * 5 }); }
+          flyT = 0; bits.visible = true;
+        };
+        const unlockWave = new T.Mesh(new T.RingGeometry(0.45, 0.65, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd500, transparent: true, opacity: 0, depthWrite: false }));
+        unlockWave.visible = false; unlockWave.renderOrder = 5; scene.add(unlockWave); let waveT = 9;
+        celebrate = k => { const st = api.byKey[k]; if (reducedMotion || !st) return; burstAt(st.anchor[0], st.anchor[1] + 0.45, st.anchor[2], N, 1.05, STATIONS.indexOf(k) + 5); cheer = 1; };
+        boopFn = () => { if (reducedMotion) return; boop = 1; burstAt(pos.x, 1.35, pos.z, 22, 0.68, Math.floor(clock * 100) + 1); spawnDust(pos.x, pos.z, 0.14); spawnDust(pos.x, pos.z, 0.14); };
 
         // Changes made while a panel is open wait until the whole room is back in the picture, so the team sees them.
         let shownStates = null;
         const flush = () => {
           if (!states) return; const first = !shownStates;
-          for (const k of STATIONS) { if (setLook(k, states[k] === 'locked') && !first && states[k] !== 'locked' && !reducedMotion) looks[k].pop = 1; if (!first && states[k] === 'done' && shownStates[k] !== 'done') celebrate(k); }
+          for (const k of STATIONS) {
+            if (setLook(k, states[k] === 'locked') && !first && states[k] !== 'locked' && !reducedMotion) {
+              looks[k].pop = 1;
+              const st = api.byKey[k]; if (st) { unlockWave.position.set(st.spot[0], 0.04, st.spot[1]); unlockWave.scale.setScalar(0.3); unlockWave.visible = true; waveT = 0; burstAt(st.anchor[0], st.anchor[1] + 0.3, st.anchor[2], 32, 0.72, 19); }
+            }
+            if (!first && states[k] === 'done' && shownStates[k] !== 'done') celebrate(k);
+          }
           stir = 4; shownStates = { ...states }; target = STATIONS.find(k => states[k] === 'next') || null; dirty = true;
           if (spec.onProgress) { try { spec.onProgress(shownStates); } catch (err) { console.warn('Rooms: room onProgress failed', err); } }
         };
@@ -1492,15 +1724,22 @@
           cut = d < cut * far ? d / far : Math.min(1, cut + 0.03 * (d / far - cut) + (d >= far ? 0.004 : 0)); if (reducedMotion || zi <= 0.05) cut = d / far;
           d = far * cut; rig.position.set(oT.x + dx * d, oT.y + dy * d, oT.z + dz * d); rig.lookAt(oT); oP.copy(rig.position); oQ.copy(rig.quaternion); return fov;
         };
-        // How deep the team has gone into the room: zoomTo is where they steer (0 = the whole room, 1 = next to the robot
-        // or the thing they pointed at), zi is where the camera is. spanAt = metres of room in the picture's height.
+        // How deep the team has gone into the room: zoomTo is where they steer (zMin = furthest back allowed, 1 = closest
+        // next to the robot or thing pointed at), zi is where the camera is. spanAt = metres of room in the picture's height.
         const IN = Object.assign({ fov: 50, h: 3, el: 0.24, y: 1.05 }, Z.inside), HOME = new T.Vector3(...Z.home), ctr = HOME.clone(), aim = new T.Vector3(), tall = Z.tall || [];
-        let zoomTo = 0, zi = 0, follow = true, cut = 1;
+        const zMin = Math.max(0, Math.min(1, Z.minZoom || 0)), zStart = Math.max(zMin, Math.min(1, Z.startZoom != null ? Z.startZoom : zMin));
+        let zoomTo = zStart, zi = zStart, follow = true, cut = 1;
+        if (zStart > 0.02) { ctr.set(pos.x, IN.y, pos.z); rootEl.classList.add('is-inside'); }
         const spanAt = z => { const a = Math.max(Z.fit[1], Z.fit[0] / camera.aspect), c = Math.min(4.6, Math.max(IN.h, 2.6 / camera.aspect)); return a * Math.pow(c / a, z); };
-        const solid = (x, y, z) => { if (y < wallH + 0.1 && (x < b.x0 + 0.12 && x > b.x0 - 0.4 || z < b.z0 + 0.12 && z > b.z0 - 0.4)) return true; for (const [x0, z0, x1, z1, h] of tall) if (y < h && x > x0 && x < x1 && z > z0 && z < z1) return true; return false; }, wallH = Z.wall || 2.7;
+        const solid = (x, y, z) => {
+          if (Z.enclosed) { if (x < b.x0 + 0.16 || x > b.x1 - 0.16 || z < b.z0 + 0.16 || z > b.z1 - 0.16) return true; }
+          else if (y < wallH + 0.1 && (x < b.x0 + 0.12 && x > b.x0 - 0.4 || z < b.z0 + 0.12 && z > b.z0 - 0.4)) return true;
+          for (const [x0, z0, x1, z1, h] of tall) if (y < h && x > x0 && x < x1 && z > z0 && z < z1) return true;
+          return false;
+        }, wallH = Z.wall || 2.7;
         // by > 0 goes in. (cx, cy) = the pointer: the camera heads for what lies under it; without it, for the robot.
         const zoomBy = (by, cx, cy) => {
-          const to = Math.max(0, Math.min(1, zoomTo + by)); if (to === zoomTo) return false; zoomTo = to; rootEl.classList.toggle('is-inside', to > 0.02); clearTimeout(pendingOpen); paintZoom();
+          const to = Math.max(zMin, Math.min(1, zoomTo + by)); if (to === zoomTo) return false; zoomTo = to; rootEl.classList.toggle('is-inside', to > 0.02); clearTimeout(pendingOpen); paintZoom();
           if (cx == null) { if (by > 0) follow = true; return true; }
           if (by > 0) {
             const hit = cast(cx, cy), fl = ray.ray.intersectPlane(floor, hitP) ? ray.ray.origin.distanceTo(hitP) : Infinity, t = Math.min(hit.dist, fl); follow = false;
@@ -1508,17 +1747,21 @@
           }
           return true;
         };
+        // Two fingers / wheel: allow full 360° orbit inside an enclosed room.
         const zoomStep = (dt, going) => {
-          const was = zi, lim = Z.orbit + (Math.PI - Z.orbit) * zi * zi * zi; zi = reducedMotion ? zoomTo : zi + (zoomTo - zi) * Math.min(1, dt * 7); if (Math.abs(zoomTo - zi) < 0.0008) zi = zoomTo;
-          zaz = Z.az + Math.max(-lim, Math.min(lim, angDiff(Z.az, zaz)));
+          const was = zi, lim = Z.enclosed ? Math.PI * 100 : Z.orbit + (Math.PI - Z.orbit) * zi * zi * zi; zi = reducedMotion ? zoomTo : zi + (zoomTo - zi) * Math.min(1, dt * 7); if (Math.abs(zoomTo - zi) < 0.0008) zi = zoomTo;
+          const easeO = reducedMotion ? 1 : Math.min(1, dt * 11);
+          if (!Z.enclosed) tZaz = Z.az + Math.max(-lim, Math.min(lim, angDiff(Z.az, tZaz)));
+          zaz += (tZaz - zaz) * easeO; zel += (tZel - zel) * easeO;
+          if (!Z.enclosed) zaz = Z.az + Math.max(-lim, Math.min(lim, angDiff(Z.az, zaz)));
           if (going && zi > 0.02) follow = true;
           if (zi < was) { ctr.sub(HOME).multiplyScalar(was ? zi / was : 0).add(HOME); }
           else if (zi > was && !follow) { const q = spanAt(zi) / spanAt(was); ctr.sub(aim).multiplyScalar(q).add(aim).lerp(aim, Math.min(1, (zi - was) * 1.6)); }
           if (follow && zi > 0) { const w = Math.min(1, zi / 0.35); aim.set(pos.x, IN.y, pos.z).sub(HOME).multiplyScalar(w).add(HOME); ctr.lerp(aim, reducedMotion ? 1 : Math.min(1, dt * 5)); }
         };
         const zoomBox = el('div', { class: 'room-zoom', role: 'group', 'aria-label': baseGuide.zoomBar }), zBtn = (t, title, go) => { const x = el('button', { type: 'button', title, 'aria-label': title }, t); lon(x, 'click', go); zoomBox.append(x); return x; };
-        const zPlus = zBtn('+', baseGuide.zoomIn, () => zoomBy(0.25)), zMinus = zBtn('\u2212', baseGuide.zoomOut, () => zoomBy(-0.25)), zAll = zBtn(baseGuide.zoomAll, baseGuide.zoomAll, () => zoomBy(-1)); zAll.className = 'room-zoom-all'; rootEl.append(zoomBox);
-        const paintZoom = () => { zPlus.disabled = zoomTo >= 1; zMinus.disabled = zAll.disabled = zoomTo <= 0; }; paintZoom();
+        const zPlus = zBtn('+', baseGuide.zoomIn, () => zoomBy(0.1)), zMinus = zBtn('\u2212', baseGuide.zoomOut, () => zoomBy(-0.1)), zAll = zBtn(baseGuide.zoomAll, baseGuide.zoomAll, () => zoomBy(-1)); zAll.className = 'room-zoom-all'; if (zMin > 0) zAll.hidden = true; rootEl.append(zoomBox);
+        const paintZoom = () => { zPlus.disabled = zoomTo >= 1; zMinus.disabled = zoomTo <= zMin; zAll.disabled = zMin > 0 || zoomTo <= 0; }; paintZoom();
         local.off.push(() => zoomBox.remove());
         // At either end the wheel scrolls the page again, but not in the same sweep that got there.
         let wheelAt = 0;
@@ -1527,7 +1770,7 @@
           if (used || t - wheelAt < 350) { e.preventDefault(); wheelAt = t; }
         }, { passive: false });
         lon(window, 'keydown', e => {
-          const by = e.key === '+' || e.key === '=' ? 0.25 : e.key === '-' || e.key === '_' ? -0.25 : 0;
+          const by = e.key === '+' || e.key === '=' ? 0.1 : e.key === '-' || e.key === '_' ? -0.1 : 0;
           if (!by || station !== 'none' || e.ctrlKey || e.metaKey || e.altKey || editable(e.target) || (e.target !== document.body && !rootEl.contains(e.target))) return; e.preventDefault(); zoomBy(by);
         });
         // Two fingers: pinch.
@@ -1545,20 +1788,58 @@
           if (!dur || !api.walkTo(...st.spot, 1.1, face)) { pos.x = st.spot[0]; pos.z = st.spot[1]; path = null; bot.group.rotation.y = face; dirty = true; }
           fly2(k, dur); return dur ? Math.round(dur * 1000) + 1000 : 0; // a second at the station to look around before its panel opens
         };
-        api.glideHome = () => { const dur = reducedMotion ? 0 : 1.05; if (at && zoomTo && states && shownStates && STATIONS.some(k => states[k] !== shownStates[k])) { zoomTo = zi = 0; ctr.copy(HOME); rootEl.classList.remove('is-inside'); paintZoom(); } if (at) fly2(null, dur); if (!dur) flush(); return Math.round(dur * 1000); };
+        api.glideHome = () => { const dur = reducedMotion ? 0 : 1.05; if (at && zMin === 0 && zoomTo && states && shownStates && STATIONS.some(k => states[k] !== shownStates[k])) { zoomTo = zi = 0; ctr.copy(HOME); rootEl.classList.remove('is-inside'); paintZoom(); } if (at) fly2(null, dur); if (!dur) flush(); return Math.round(dur * 1000); };
         api.atHome = () => !at;
         zTick = (dt, now, moved) => {
           const px = bot.group.position.x, pz = bot.group.position.z; let face = null;
           if (path) {
             let step = path.v * dt; while (path && step > 0) { const [x, z] = path.p[0], dx = x - pos.x, dz = z - pos.z, l = Math.hypot(dx, dz); if (l > 0.001) face = Math.atan2(dx, dz); if (l <= step) { pos.x = x; pos.z = z; step -= l; path.p.shift(); if (!path.p.length) { if (path.face != null) bot.face = path.face; path = null; } } else { pos.x += dx / l * step; pos.z += dz / l * step; step = 0; } }
           } else if (moved) face = Math.atan2(pos.x - px, pos.z - pz);
-          const go = Math.hypot(pos.x - px, pos.z - pz) > 1e-4; if (go && face != null && path) bot.face = face; else if (go && face != null && !path && moved) bot.face = face;
+          const go = Math.hypot(pos.x - px, pos.z - pz) > 1e-4; if (go && face != null) bot.face = face;
           bot.group.position.set(pos.x, 0, pos.z);
           if (bot.face != null) { let d = (bot.face - bot.group.rotation.y) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; bot.group.rotation.y += d * Math.min(1, dt * 11); }
-          cheer = Math.max(0, cheer - dt * 0.75); bot.pose(dt, { moving: go, cheer, still: reducedMotion });
+          cheer = Math.max(0, cheer - dt * 0.75); boop = Math.max(0, boop - dt * 1.45);
+          // Subtle head glance toward hovered station when idle.
+          let lookYaw = 0;
+          if (!go && hover && api.byKey[hover]) { const ha = api.byKey[hover].anchor, ang = Math.atan2(ha[0] - pos.x, ha[2] - pos.z); lookYaw = Math.max(-0.55, Math.min(0.55, angDiff(bot.group.rotation.y, ang))); }
+          bot.pose(dt, { moving: go, cheer, boop, sprint: go && sprintHeld && !path, still: reducedMotion, lookYaw });
+          // Blob shadow tracks robot height & position.
+          if (botBlob) { const j = bot.jumpY || 0, bs = Math.max(0.55, 1 - j * 0.85); botBlob.position.set(pos.x, 0.018, pos.z); botBlob.scale.set(bs, 1, bs); botBlob.material.opacity = Math.max(0.28, 0.85 - j * 1.1); }
+          // Footstep dust puffs when moving.
+          if (go && !reducedMotion && !soft) { dustAcc += dt * (sprintHeld && !path ? 12 : 7.5); while (dustAcc >= 1) { dustAcc -= 1; spawnDust(pos.x, pos.z, 0.11); } }
+          if (!reducedMotion && !soft) {
+            for (let i = 0; i < DN; i++) {
+              const p = dustP[i];
+              if (p.t < 0.55) { p.t += dt; const k = p.t / 0.55, s = p.s * (0.65 + k * 0.85) * (1 - k * 0.55); dO.position.set(p.x + p.vx * p.t, p.y + p.t * 0.52, p.z + p.vz * p.t); dO.scale.setScalar(Math.max(0.001, s)); }
+              else { dO.scale.setScalar(0.0001); }
+              dO.updateMatrix(); dust.setMatrixAt(i, dO.matrix);
+            }
+            dust.instanceMatrix.needsUpdate = true;
+          }
           bot.steps = go ? (bot.steps || 0) + 1 : 0; if (dirty || bot.steps % 14 === 13) drawDots(); else if (!go && bot.was) drawDots(); bot.was = go;
-          const home = !at; dots.visible = home; ring.visible = home && !!target; if (!reducedMotion) { const s = 1 + Math.sin(clock * 3.6) * 0.09; ring.scale.set(s, 1, s); }
-          if (go || cheer > 0 || (soft ? false : STATIONS.some(k => looks[k] && looks[k].pop > 0))) stir = 4;
+          const home = !at; dots.visible = home; ring.visible = home && !!target;
+          // Animate marching breadcrumb dots & bobbing orbiting sparkle pips at next station.
+          if (home && dotPos.length && !reducedMotion) {
+            const dn = dotPos.length;
+            for (let i = 0; i < dn; i++) {
+              const wave = 0.72 + 0.42 * Math.pow(0.5 + 0.5 * Math.sin(clock * 5.2 - i * 0.65), 2);
+              dO.position.set(dotPos[i][0], 0.032 + (wave - 0.72) * 0.02, dotPos[i][1]); dO.rotation.set(0, 0, 0); dO.scale.set(wave, 1, wave); dO.updateMatrix(); dots.setMatrixAt(i, dO.matrix);
+            }
+            dots.instanceMatrix.needsUpdate = true;
+          }
+          if (ring.visible && !reducedMotion) {
+            const s = 1 + Math.sin(clock * 3.8) * 0.1; ring.scale.set(s, 1, s);
+            const st = target && api.byKey[target];
+            pips.forEach((m, i) => { m.visible = !!st; if (st) { const a = clock * 1.9 + i * 2.094; m.position.set(st.spot[0] + Math.cos(a) * 0.48, 0.22 + Math.sin(clock * 3.2 + i) * 0.07, st.spot[1] + Math.sin(a) * 0.48); m.rotation.y = a * 2; } });
+          } else pips.forEach(m => { m.visible = false; });
+          // Hover ring glow under hovered station.
+          const hSt = home && hover && api.byKey[hover];
+          if (hSt && hover !== target) { hoverRing.visible = true; hoverRing.position.set(hSt.spot[0], 0.03, hSt.spot[1]); const hs = 1 + (reducedMotion ? 0 : Math.sin(clock * 6) * 0.06); hoverRing.scale.set(hs, 1, hs); hoverRing.material.opacity = 0.55; } else hoverRing.visible = false;
+          // Click-to-walk ripple ring.
+          if (ripT < 0.65) { ripT += dt; const k = ripT / 0.65, s = 0.35 + (1 - (1 - k) * (1 - k)) * 1.8; ripMesh.scale.set(s, 1, s); ripMesh.material.opacity = (1 - k) * 0.85; } else ripMesh.visible = false;
+          // Unlock shockwave ring.
+          if (waveT < 0.9) { waveT += dt; const k = waveT / 0.9, s = 0.35 + (1 - (1 - k) * (1 - k)) * 3.4; unlockWave.scale.set(s, 1, s); unlockWave.material.opacity = (1 - k) * 0.9; } else unlockWave.visible = false;
+          if (go || cheer > 0 || boop > 0 || (soft ? false : STATIONS.some(k => looks[k] && looks[k].pop > 0))) stir = 4;
           if (stir > 0) { stir--; if (!soft || !go || stir % 2) renderer.shadowMap.needsUpdate = true; }
           if (!at) zoomStep(dt, go);
           const fov = poseOf(at);
@@ -1569,8 +1850,17 @@
           // Backed against a wall the camera would sit in the robot's head: then the team sees through its eyes instead.
           { const l = Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z); const v = !!at || !!shot || zi < 0.3 || l > (bot.group.visible ? 1.35 : 1.6); if (v !== bot.group.visible) { bot.group.visible = v; stir = 4; } }
           camera.near = at || shot ? 0.12 : Math.max(0.12, 4 * Math.pow(1 - zi, 3)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-          for (const k in looks) { const L = looks[k]; if (L.pop > 0) { L.pop = Math.max(0, L.pop - dt * 1.6); const s = 1 + Math.sin(L.pop * Math.PI * 2) * 0.05 * L.pop; for (const m of api.byKey[k].meshes) m.scale.setScalar(s); } }
-          if (flyT < 2.4) { flyT += dt; fly.forEach((f, i) => { f.v[1] -= 5.2 * dt; for (let j = 0; j < 3; j++) f.p[j] += f.v[j] * dt * (j === 1 ? 1 : 0.85); O.position.set(f.p[0], Math.max(0.03, f.p[1]), f.p[2]); O.rotation.set(f.r + flyT * 7, f.r + flyT * 4, 0); O.updateMatrix(); bits.setMatrixAt(i, O.matrix); }); bits.instanceMatrix.needsUpdate = true; } else bits.visible = false;
+          for (const k in looks) { const L = looks[k]; if (L.pop > 0) { L.pop = Math.max(0, L.pop - dt * 1.6); const s = 1 + Math.sin(L.pop * Math.PI * 2) * 0.055 * L.pop; for (const m of api.byKey[k].meshes) m.scale.setScalar(s); } }
+          if (flyT < 2.6) {
+            flyT += dt;
+            for (let i = 0; i < N; i++) {
+              const f = fly[i];
+              if (f) { f.v[1] -= 5.2 * dt; f.v[0] *= Math.pow(0.55, dt); f.v[2] *= Math.pow(0.55, dt); for (let j = 0; j < 3; j++) f.p[j] += f.v[j] * dt; O.position.set(f.p[0], Math.max(0.03, f.p[1]), f.p[2]); O.rotation.set(f.r + flyT * f.sp, f.r + flyT * (f.sp * 0.6), 0); O.scale.setScalar(Math.max(0.01, 1 - Math.max(0, flyT - 1.6))); }
+              else O.scale.setScalar(0.0001);
+              O.updateMatrix(); bits.setMatrixAt(i, O.matrix);
+            }
+            bits.instanceMatrix.needsUpdate = true;
+          } else bits.visible = false;
         };
       }
       function finishGlide() { if (glide && glide.type === 'view') { pos.copy(glide.to); yaw = glide.y0 + glide.dy; pitch = glide.p1; } glide = null; apply(); }
@@ -1583,29 +1873,30 @@
         ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
         ray.setFromCamera(ndc, camera);
         const hits = ray.intersectObjects(pickables, false);
-        for (const h of hits) { if (!h.object.visible) continue; let o = h.object; while (o && !hitKey.has(o)) o = o.parent; if (o) return { key: hitKey.get(o), dist: h.distance }; if (!h.object.isSprite) return { dist: h.distance }; }
+        for (const h of hits) { if (!h.object.visible) continue; if (botMeshes.has(h.object)) return { bot: true, dist: h.distance }; let o = h.object; while (o && !hitKey.has(o)) o = o.parent; if (o) return { key: hitKey.get(o), dist: h.distance }; if (!h.object.isSprite) return { dist: h.distance }; }
         return { dist: Infinity };
       };
       lon(canvas, 'pointerdown', e => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false, id: e.pointerId }; try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* synthetic pointer */ } });
       lon(canvas, 'pointermove', e => {
         if (drag && e.pointerId === drag.id) {
           if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) drag.moved = true;
-          if (drag.moved && Z) { if (station === 'none') { api.glideHome(); zaz -= (e.clientX - drag.x) * (0.004 + 0.002 * api.zoomLevel()); zel = Math.max(Z.el - 0.2, Math.min(Z.el + 0.25 + 0.4 * api.zoomLevel(), zel + (e.clientY - drag.y) * 0.003)); clearTimeout(pendingOpen); rootEl.classList.add('room-walked'); } }
+          if (drag.moved && Z) { if (station === 'none') { setArrived(null); api.glideHome(); tZaz -= (e.clientX - drag.x) * (0.0042 + 0.0022 * api.zoomLevel()); const elMax = Z.enclosed ? 0.55 : Z.el + 0.25 + 0.4 * api.zoomLevel(), elMin = Z.enclosed ? -0.18 : Z.el - 0.2; tZel = Math.max(elMin, Math.min(elMax, tZel + (e.clientY - drag.y) * 0.0032)); clearTimeout(pendingOpen); rootEl.classList.add('room-walked'); } }
           else if (drag.moved) { yaw -= (e.clientX - drag.x) * LOOK_RATE; pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch - (e.clientY - drag.y) * LOOK_RATE)); if (glide && glide.type === 'view') glide = null; clearTimeout(pendingOpen); rootEl.classList.add('room-walked'); }
           drag.x = e.clientX; drag.y = e.clientY; return;
         }
-        if (e.pointerType === 'mouse') { const h = cast(e.clientX, e.clientY).key || null; if (h !== hover) { hover = h; canvas.style.cursor = h ? 'pointer' : ''; } }
+        if (e.pointerType === 'mouse') { const res = cast(e.clientX, e.clientY), h = res.key || null; canvas.style.cursor = (h || res.bot) ? 'pointer' : ''; if (h !== hover) hover = h; }
       });
       const endDrag = e => {
         if (!drag || e.pointerId !== drag.id) return;
         const d = drag; drag = null;
         if (d.moved || e.type === 'pointercancel' || performance.now() - d.t > 600) return;
         const hit = cast(e.clientX, e.clientY);
+        if (hit.bot && Z && station === 'none') { boopFn(); return; }
         if (hit.key) { visit(hit.key); return; }
         // In a zoom room a click on furniture also counts: the robot goes to the nearest free spot.
         if (ray.ray.intersectPlane(floor, hitP) && (Z ? hitP.x > b.x0 - 0.8 && hitP.x < b.x1 + 0.8 && hitP.z > b.z0 - 0.8 && hitP.z < b.z1 + 0.8 : ray.ray.origin.distanceTo(hitP) <= hit.dist + 0.05)) {
           const tx = Math.max(b.x0 + RADIUS, Math.min(b.x1 - RADIUS, hitP.x)), tz = Math.max(b.z0 + RADIUS, Math.min(b.z1 - RADIUS, hitP.z));
-          if (Z) { if (station === 'none') { api.glideHome(); api.walkTo(tx, tz); } } else glide = { type: 'walk', tx, tz };
+          if (Z) { if (station === 'none') { setArrived(null); api.glideHome(); api.walkTo(tx, tz); if (tapRipple) tapRipple(tx, tz); } } else glide = { type: 'walk', tx, tz };
           clearTimeout(pendingOpen); rootEl.classList.add('room-walked');
         }
       };
@@ -1668,7 +1959,7 @@
         if (keys.size) {
           const f = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0), s = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0);
           if (f || s) {
-            const len = Math.hypot(f, s), sp = SPEED * dt / len, yw = Z ? zaz : yaw, sy = Math.sin(yw), cy = Math.cos(yw);
+            const len = Math.hypot(f, s), sp = SPEED * (sprintHeld ? 1.55 : 1) * dt / len, yw = Z ? zaz : yaw, sy = Math.sin(yw), cy = Math.cos(yw);
             stepped = tryMove((-sy * f + cy * s) * sp, (-cy * f - sy * s) * sp);
           }
         } else if (glide && glide.type === 'walk') {
@@ -1694,7 +1985,7 @@
           sizeLabel(st.lab, station !== 'none' || (Z && !(api.atHome() && !shot)));
         }
         declutter();
-        if (spec.tick && !tickBroken) { try { spec.tick(dt); } catch (err) { tickBroken = true; console.error('Rooms: room tick failed', err); } }
+        if (spec.tick && !tickBroken) { try { spec.tick(dt, { reducedMotion, clock, soft }); } catch (err) { tickBroken = true; console.error('Rooms: room tick failed', err); } }
         renderer.render(scene, camera);
         if (!document.hidden) local.raf = window.requestAnimationFrame(frame);
       }
