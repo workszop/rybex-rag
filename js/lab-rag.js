@@ -142,7 +142,7 @@ async function ragJudge(r,q,a,signal){const x=await callModel({messages:[{role:'
  return{v:isObj(d)?{correct:!!d.correct,grounded:!!d.grounded,reason:typeof d.reason==='string'?d.reason.slice(0,200):''}:null,ai:aiUse(x)}}
 // The scored run: every question goes through the same pipeline as a chat question (its vector, the search, the model).
 async function ragEvalLLM(L,set,{signal,onProgress}){const li=langIx(),items=set.map(r=>({r,q:r.q[li]}));
- const res=await runBatch(items,async it=>{const ans=await ragLLMAsk(it.q,L,signal),judge=L.judge&&!it.r.oos&&!ans.refused?await ragJudge(it.r,it.q,ans.a,signal):null;return{ans,judge}},{signal,onProgress});
+ const res=await runBatch(items,async it=>{const ans=await ragLLMAsk(it.q,L,signal),judge=L.judge&&!it.r.oos&&!ans.refused?await ragJudge(it.r,it.q,ans.a,signal):null;return{ans,judge}},{signal,onProgress,skipNoRec:true});
  const failed=aiCheckFailed(res),rows=[],uses=[],embs=[],byType={};let hit=0,ok=0,ref=0,precSum=0,jn=0,agree=0;
  res.forEach((x,i)=>{const{r,q}=items[i];
   const docs=rqDocs(r),doc=docs.join(', ');

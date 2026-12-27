@@ -84,7 +84,7 @@ async function callModel({messages,maxTokens=300,json=true,signal,model}={}){if(
  let j=null,stopped=()=>{if(signal&&signal.aborted)throw new AiError('aborted');if(timedOut)throw new AiError('timeout')};
  try{try{j=await aiGw('chat',body,ctl.signal)}
   catch(e){stopped();const k=aiErrKind(e);
-   if(k==='network'){const rp=await aiReplay(key);if(!rp&&AIS.replayed)throw new AiError('network','norec');if(rp){const out=aiResult(rp,m,0,key,json,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}}
+   if(k==='network'){const rp=await aiReplay(key);if(!rp&&AIS.replayed&&AIS.skipNoRec)throw new AiError('network','norec');if(rp){const out=aiResult(rp,m,0,key,json,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}}
    if(AI_FATAL.has(k))aiSetErr(k);throw new AiError(k,aiErrDetail(e))}}
  finally{clearTimeout(timer);if(signal)signal.removeEventListener('abort',onAbort)}
  if(!isObj(j)||!Array.isArray(j.choices))throw new AiError('upstream');
@@ -109,7 +109,7 @@ async function embedTexts(texts,{signal}={}){if(S.example)throw new AiError('exa
  let j=null,stopped=()=>{if(signal&&signal.aborted)throw new AiError('aborted');if(timedOut)throw new AiError('timeout')};
  try{try{j=await aiGw('embeddings',body,ctl.signal)}
   catch(e){stopped();const k=aiErrKind(e);
-   if(k==='network'){const rp=await aiReplay(key);if(!rp&&AIS.replayed)throw new AiError('network','norec');if(rp){const out=read(rp,0,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}}
+   if(k==='network'){const rp=await aiReplay(key);if(!rp&&AIS.replayed&&AIS.skipNoRec)throw new AiError('network','norec');if(rp){const out=read(rp,0,true);aiTally(out.usage);if(!AIS.replayed){AIS.replayed=true;renderAiState()}return out}}
    if(AI_FATAL.has(k))aiSetErr(k);throw new AiError(k,aiErrDetail(e))}}
  finally{clearTimeout(timer);if(signal)signal.removeEventListener('abort',onAbort)}
  const out=read(j,Math.round(performance.now()-t0),false);AIS.rec.set(key,aiRecorded(j));aiTally(out.usage,j);
@@ -117,11 +117,14 @@ async function embedTexts(texts,{signal}={}){if(S.example)throw new AiError('exa
  return out}
 // Run fn over items with limited concurrency. A fatal error (code, budget, network, cancel) stops the batch and rejects;
 // an upstream error or a timeout is retried once and then counted as a failed item.
-async function runBatch(items,fn,{concurrency=AI_CONCURRENCY,onProgress,signal}={}){const res=new Array(items.length);let next=0,done=0,fatal=null;
+// skipNoRec (question sets only): while recorded answers are in use, a request without a recording is a failed item instead of
+// the end of the run. AIS.skipNoRec counts such batches; outside them a miss sets the offline status as usual.
+async function runBatch(items,fn,{concurrency=AI_CONCURRENCY,onProgress,signal,skipNoRec=false}={}){const res=new Array(items.length);let next=0,done=0,fatal=null;
  const worker=async()=>{while(next<items.length&&!fatal&&!(signal&&signal.aborted)){const i=next++;let k=null,norec=false;try{res[i]={ok:true,value:await fn(items[i],i)}}catch(e){k=e instanceof AiError?e.kind:'parse';norec=e.detail==='norec'}
   if((k==='upstream'||k==='timeout')&&!(signal&&signal.aborted)){await new Promise(r=>setTimeout(r,AI_RETRY_MS));try{res[i]={ok:true,value:await fn(items[i],i)};k=null}catch(e){k=e instanceof AiError?e.kind:'parse'}}
   if(k){res[i]={ok:false,kind:k,...(norec?{detail:'norec'}:{})};if(AI_FATAL.has(k)&&!norec)fatal=k}done++;if(onProgress)onProgress(done,items.length)}};
- await Promise.all(Array.from({length:Math.min(concurrency,items.length)},worker));
+ if(skipNoRec)AIS.skipNoRec=(AIS.skipNoRec||0)+1;
+ try{await Promise.all(Array.from({length:Math.min(concurrency,items.length)},worker))}finally{if(skipNoRec)AIS.skipNoRec--}
  if(signal&&signal.aborted)throw new AiError('aborted');if(fatal)throw new AiError(fatal);return res}
 // Usage of one call, as stored in team state and the log.
 const aiUse=x=>({model:x.model,in:x.usage.in,out:x.usage.out,cost:x.usage.cost,paid:x.usage.paid,ms:x.ms,cached:x.cached,...(x.replayed?{replayed:true}:{})});

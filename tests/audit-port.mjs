@@ -58,7 +58,7 @@ await section('offline', async () => {
   const p = await open(), r = await p.evaluate(async () => {
     S.ai.code = 'x'; AIS.state = 'ready'; AIS.replayed = false; const set = Array.from({ length: 10 }, (_, i) => i), real = window.aiGw, go = async miss => { AIS.replayed = false;
       const keys = {}; for (const i of set) if (!miss.includes(i)) keys[hashStr(JSON.stringify({ model: aiModel().id, messages: [{ role: 'user', content: 'q' + i }], max_tokens: 5, response_format: { type: 'json_object' } }))] = { choices: [{ message: { content: '{"a":1}' } }], usage: {} };
-      AIS.replay = Promise.resolve(keys); try { const res = await runBatch(set, i => callModel({ messages: [{ role: 'user', content: 'q' + i }], maxTokens: 5 })); return aiCheckFailed(res); } catch (e) { return e.kind; } };
+      AIS.replay = Promise.resolve(keys); try { const res = await runBatch(set, i => callModel({ messages: [{ role: 'user', content: 'q' + i }], maxTokens: 5 }), { skipNoRec: true }); return aiCheckFailed(res); } catch (e) { return e.kind; } };
     const base = AIS.gw; aiGw = async () => { throw new GatewayError('network', 'off'); };
     const out = { none: await go([]), two: await go([4, 9]), three: await go([4, 7, 9]) }; aiGw = real; return out; });
   ok('a question without a recording is left out of an offline run', r.none === 0 && r.two === 2, JSON.stringify(r));
@@ -69,6 +69,11 @@ await section('offline', async () => {
       const o = {}; for (const [n, s] of [['dev', RQ_DEV], ['test', RQ_TEST]]) { const e = await ragEvalLLM(L, s, {}); o[n] = [e.failed, e.res.n, e.res.nOos]; } return o; } catch (e) { return { err: e.kind || e.message }; } });
   ok('the default offline run scores practice and the final test from replay.json', !!real.dev && real.dev[1] === 26 && real.test[1] === 8 && real.test[2] >= 2, JSON.stringify(real));
   ok('an offline run mostly without recordings says so', r.three === 'network', JSON.stringify(r));
+  // A single question (chat) or a search vector without a recording: the status line must not keep saying that recorded answers are shown.
+  const one = await p.evaluate(async () => { S.ai.code = 'x'; aiGw = async () => { throw new GatewayError('network', 'off'); }; AIS.replay = Promise.resolve({}); const o = {};
+    for (const [n, f] of [['chat', () => callModel({ messages: [{ role: 'user', content: 'x' }], maxTokens: 5 })], ['vec', () => embedTexts(['x'])]]) {
+      AIS.state = 'ready'; AIS.err = ''; AIS.replayed = true; try { await f(); o[n] = 'answered'; } catch (e) { o[n] = [e.kind, AIS.replayed, AIS.err]; } } return o; });
+  ok('a single request without a recording brings back the offline status', ['chat', 'vec'].every(k => one[k][0] === 'network' && one[k][2] === 'network'), JSON.stringify(one));
   await p.context().close();
 });
 
