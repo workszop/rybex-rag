@@ -29,7 +29,7 @@ function answer(body) {
     return { defect: d, reason: 'mock: ' + d };
   }
   // Workshop helper (js/helpbot.js): a question about the code asks to read a file first, then answers from it.
-  if (sys.includes('pomocnikiem warsztatu')) {
+  if (sys.includes('pomocnikiem warsztatów')) {
     if (lastText.startsWith('Fragmenty kodu')) return { answer: 'Mock: przeczytałem ' + ((lastText.match(/\[([^\]\n]+)\]/) || [])[1] || '?') + '.', read: [] };
     if (/\bkod\w*|\bcode\b/i.test(lastText)) return { answer: '', read: [{ path: 'js/deploy.js', find: 'dpWhy' }] };
     return { answer: 'Mock: **Dalej** jest aktywny, gdy zadanie stacji jest zrobione.\nSprawdźcie tekst na dole panelu.', read: [] };

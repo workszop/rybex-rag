@@ -461,7 +461,7 @@ window.I18N_EN={
 "Test końcowy nie był jeszcze odsłonięty: odsłońcie go jeden raz przy wybranym ustawieniu i zapiszcie wynik.":"The final test has not been revealed yet: reveal it once with your chosen setting and save the result.",
 "Test końcowy oglądany":"Final test viewed",
 "Test końcowy zrobiony.":"Final test done.",
-"To lista na projekt końcowy. Na warsztacie wystarczy odhaczyć to, co już widać w waszej pracy – resztę uzupełnicie później.":"This list is for the final project. In the workshop it is enough to tick what your work already shows – the rest can be filled in later.",
+"To lista na projekt końcowy. Na warsztatach wystarczy odhaczyć to, co już widać w waszej pracy – resztę uzupełnicie później.":"This list is for the final project. In the workshop it is enough to tick what your work already shows – the rest can be filled in later.",
 "To nie jest opinia prawna; ma tylko pokazać, o co zapyta regulator albo dział zgodności.":"This is not legal advice; it only shows what a regulator or a compliance department will ask about.",
 "To nie jest plik zespołu z tej aplikacji. Nic nie zmieniono.":"This is not a team file from this app. Nothing changed.",
 "To nie jest prawidłowy plik JSON. Nic nie zmieniono.":"This is not valid JSON. Nothing changed.",

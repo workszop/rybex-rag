@@ -164,6 +164,11 @@ const sections = {
     const q = await p.evaluate(() => { const r = DP_WHY(), out = {}; for (const l of ['pl', 'en']) { S.lang = l; out[l] = dpResHTML([{ q: RQ_TEST[0].q[0], a: 'x', why: 'ok' }], { ok: 9, n: 10, ref: 2, nOos: 2, hit: 9 }, null); } S.lang = 'pl'; return out; });
     ok('final test: asks about both goals in PL and EN', /spełnia oba cele/.test(q.pl) && /meet both goals/.test(q.en) && !/kryterium i może/.test(q.pl));
     ok('path: a step key without a demo tab falls back to the step label', await p.evaluate(() => simpleNext({ id: 'demos', label: 'Etykieta', go: ['demos', 'nope'] }, { steps: [{ id: 'demos' }], cur: 'demos' })) === 'Dalej: Etykieta');
+    // The helper names the station as the lab does, and the goal cards inside the blue box stay readable.
+    const st = await p.evaluate(() => { const o = {}; for (const l of ['pl', 'en']) { S.lang = l; o[l] = helpCodeStation(); } S.lang = 'pl'; return o; });
+    ok('helper: names the code station as the lab does', st.pl === 'na stanowisku 1 „Notatka i kod”' && st.en === 'station 1 “Note and code”', JSON.stringify(st));
+    const col = await p.evaluate(() => { const d = document.createElement('div'); d.id = 'goalComparison'; d.className = 'callout tone-blue'; d.innerHTML = '<div class="card"><b>x</b></div>'; document.querySelector('#main').append(d); const c = getComputedStyle(d.firstChild), o = [getComputedStyle(d).color, c.color, c.backgroundColor]; d.remove(); return o; });
+    ok('final test: goal cards do not print white on white', col[1] !== col[2] && col[1] !== col[0], col.join(' | '));
     await p.context().close();
   },
   async tasks() {
@@ -176,7 +181,7 @@ const sections = {
     const p = await open('#/brief', { page: 'rybex-ai-workshop.html' });
     ok('full workshop: one goal in words', !!(await p.$('#goal')) && !(await p.$('#simpleGoalCard')));
     await p.fill('#goal', 'Asystent odpowiada na 80%'); ok('full workshop: a goal in words closes the step and the gap', await p.evaluate(() => pathState(team()).steps.find(s => s.id === 'task').done && !reportGaps(team()).some(g => g[1] === 'brief')));
-    ok('full workshop: keeps its terms', await p.evaluate(() => ragExpLabel(0) === 'Eksperyment 1 z 3' && LIFE_DISC()[0].includes('po czym poznacie') && HELP_SYS().includes('Eksperyment') && !HELP_SYS().includes('WERSJA UPROSZCZONA')));
+    ok('full workshop: keeps its terms', await p.evaluate(() => ragExpLabel(0) === 'Eksperyment 1 z 3' && LIFE_DISC()[0].includes('po czym poznacie') && HELP_SYS().includes('Eksperyment') && !HELP_SYS().includes('WERSJA UPROSZCZONA') && helpCodeStation() === 'w stacji 1 „Zadanie”'));
     await p.context().close();
   }
 };

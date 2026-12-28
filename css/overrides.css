@@ -547,6 +547,7 @@ body.in-room .room-panel .room-panel-foot{padding-right:max(88px,calc((100% - 12
 :is(.grid2,.grid3,.grid4)+:is(.grid2,.grid3,.grid4){margin-top:18px}
 
 /* Guided workshop (alternative_index.html): the two-goal card, the list of unfinished stages, the long label of the path button */
+#goalComparison .card{color:var(--ink)} /* white cards inside the blue box: do not inherit its white text */
 #simpleGoalCard .field .row{flex-wrap:nowrap;gap:.6em}
 #simpleGoalCard input{width:7em;max-width:80%}
 #simpleGoalCard .field label{font:inherit;font-weight:600;text-transform:none;letter-spacing:normal}
