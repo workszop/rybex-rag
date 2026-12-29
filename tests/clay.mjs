@@ -11,7 +11,7 @@ try {
   const p = await b.newPage(mode === 'phone' ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 } });
   p.setDefaultTimeout(20000);
   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 160)); });
-  const base = port ? `http://127.0.0.1:${port}/alternative_index.html?ai=${encodeURIComponent(`http://127.0.0.1:${port}/mock`)}` : new URL('../alternative_index.html', import.meta.url).href;
+  const base = port ? `http://127.0.0.1:${port}/index.html?ai=${encodeURIComponent(`http://127.0.0.1:${port}/mock`)}` : new URL('../index.html', import.meta.url).href;
   await p.goto(base); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
   // The pages before the lab: the team has a name and has marked the useful folders.
   await p.evaluate(() => { const t = team(); t.name = 'Test'; t.onboardedAt = 'x'; t.site.newsRead = true; Object.assign(t, { goalAccuracy: 80, goalRefusal: 100, goalSavedAt: 'x', goal: 'g', dataOk: true, dataFolders: DATA_FOLDERS.filter((g) => g.kind === 'useful').map((g) => g.id) }); save(); location.hash = '#/lab/rag'; });

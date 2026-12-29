@@ -1,7 +1,7 @@
 // js/lab-core.js - Lab shell: the guided exercise in five steps, walk-in rooms loader, the final-test gate and the list of saved experiments.
 // A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
 // ─── View: lab shell ───
-// alternative_index.html turns this on before the deferred app scripts load.
+// index.html turns this on before the deferred app scripts load.
 // The original index stays unchanged, while both versions share the same state and handlers.
 const simpleWorkshop=()=>window.simpleWorkshop===true;
 // Sticky shortcuts to the parts of a long lab page; the offset keeps the target below the sticky bars.

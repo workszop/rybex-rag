@@ -1,4 +1,4 @@
-// The guided workshop page (alternative_index.html): goals, Data check, lifecycle hints, lab wording, final test, report, PL/EN.
+// The guided workshop page (index.html): goals, Data check, lifecycle hints, lab wording, final test, report, PL/EN.
 // Starts the mock server itself. Usage: cd tests && node alternative.mjs   (ALT_PORT=<port> when 8842 is taken; SHOTS=<dir> also saves screenshots)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -9,23 +9,30 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..');
 const PORT = +process.env.ALT_PORT || 8842, BASE = `http://127.0.0.1:${PORT}`, SHOTS = process.env.SHOTS || '';
-const url = (hash = '#/home', page = 'alternative_index.html', q = '') => `${BASE}/${page}?ai=${encodeURIComponent(BASE + '/mock')}&i18n=all${q}${hash}`;
+const url = (hash = '#/home', page = 'index.html', q = '') => `${BASE}/${page}?ai=${encodeURIComponent(BASE + '/mock')}&i18n=all${q}${hash}`;
 let pass = 0, fail = 0;
 const ok = (id, cond, detail = '') => { if (cond) { pass++; console.log('  PASS', id); } else { fail++; console.log('  FAIL', id, detail); } };
 
 // ─── Static: the page shell ───
-const html = fs.readFileSync(path.join(ROOT, 'alternative_index.html'), 'utf8'), full = fs.readFileSync(path.join(ROOT, 'rybex-ai-workshop.html'), 'utf8');
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), full = fs.readFileSync(path.join(ROOT, 'rybex-ai-workshop.html'), 'utf8');
 const assets = h => [...h.matchAll(/(?:href|src)="((?:css|js|rooms|vendor|i18n)\/[^"?]+)(?:\?v=(\w+))?"/g)].map(m => [m[1], m[2]]);
 console.log('shell');
 ok('every local asset exists and carries one version, the same as ASSET_V', assets(html).every(([f, v]) => fs.existsSync(path.join(ROOT, f)) && v === html.match(/ASSET_V='(\w+)'/)[1]), JSON.stringify(assets(html).filter(([, v]) => !v)));
 ok('loads every script of the full workshop', assets(full).every(([f]) => assets(html).some(([g]) => g === f)), assets(full).filter(([f]) => !assets(html).some(([g]) => g === f)).join());
-ok('asset-version.sh stamps both pages', /PAGES=\(rybex-ai-workshop\.html alternative_index\.html\)/.test(fs.readFileSync(path.join(ROOT, 'tools/asset-version.sh'), 'utf8')));
+ok('asset-version.sh stamps both pages', /PAGES=\(rybex-ai-workshop\.html index\.html\)/.test(fs.readFileSync(path.join(ROOT, 'tools/asset-version.sh'), 'utf8')));
 ok('no inline styles besides the boot gate', (html.match(/<style>/g) || []).length === 2);
 
 const srv = spawn('node', [path.join(HERE, 'mock-server.mjs'), String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise(r => srv.stdout.once('data', r));
 const browser = await chromium.launch().catch(e => { srv.kill(); throw e; });
 const errs = [];
+{ // The app lives at the bare address; its former address forwards there with the query and the hash.
+  const ctx = await browser.newContext(), p = await ctx.newPage(), ready = () => p.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
+  await p.goto(`${BASE}/index.html`).then(ready); ok('address: index.html is the app', new URL(p.url()).pathname === '/index.html', p.url());
+  await p.route(u => u.pathname === '/', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html })); // the mock server has no directory index
+  await p.goto(`${BASE}/alternative_index.html?i18n=all#/data`); await p.waitForURL(u => !u.pathname.includes('alternative')); await ready();
+  ok('address: the former page forwards to the root, query and hash kept', p.url().startsWith(`${BASE}/?i18n=all`) && p.url().includes('#/data'), p.url()); await ctx.close();
+}
 async function open(hash, { page, q, seed } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, reducedMotion: 'reduce' }), p = await ctx.newPage();
   p.on('pageerror', e => errs.push(`${hash}: ${e.message}`));

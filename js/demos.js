@@ -3,7 +3,7 @@
 // ─── View: demos ───
 // The alternative shell sets this flag before the deferred scripts run.  Keep the
 // original workshop copy unchanged: the simpler copy is deliberately scoped to
-// alternative_index.html so both variants can be used in the same repository.
+// index.html so both variants can be used in the same repository.
 const SIMPLE_MODE=()=>window.simpleWorkshop===true;
 const DEMO_SUBS=()=>[['life',T('Cykl projektu')],['tok',T('Tokeny i koszt')],['rag',T('Jak działa RAG')],['split',T('Zestaw do oceny','Evaluation set')],['metr',T('Miary jakości')],['risk',T('Ryzyka')]];
 // Tab state: done (quiz passed, or four risk cards answered) or still to do for the team's task; other tabs carry no mark.
