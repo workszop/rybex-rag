@@ -148,7 +148,21 @@
 @media (max-width: 900px) { .room-full-btn { display: none; } }
 
 /* Wizard walk (opts.gate): locked stations, the next one pulses when a locked one is tried, Back / Next in the panel foot. */
-.room-btn.is-locked { opacity: .45; cursor: not-allowed; }
+.room-btn.is-locked { opacity: .45; }
+.room-btn.is-locked:hover { opacity: .8; }
+/* The message after a click on a locked station (engine: refuse). */
+.room-locked {
+  position: fixed; z-index: 45; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(620px, calc(100% - 28px));
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 18px; border-radius: 18px;
+  background: rgba(28, 25, 23, .95); color: #fff; box-shadow: 0 12px 28px rgba(16, 40, 62, .32);
+}
+.room-locked[hidden], .room-locked [hidden] { display: none; }
+.room-locked.is-new { animation: room-arrive-in .22s ease-out; }
+.room-locked-text { margin: 0; flex: 1 1 auto; font: 600 15px/1.4 var(--font-sans, system-ui, sans-serif); color: inherit; }
+.room-locked-x { flex: none; width: 32px; height: 32px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+.room-locked-x:hover { background: rgba(255, 255, 255, .26); }
+@media (max-width: 700px) { .room-locked { width: calc(100% - 28px); flex-wrap: wrap; } .room-locked-text { flex: 1 1 200px; } .room-locked .room-arrive-open { order: 3; flex: 1 1 100%; } }
+@media (prefers-reduced-motion: reduce) { .room-locked.is-new { animation: none; } }
 .room-btn.is-locked .room-n { border-style: dashed; }
 .room-btn.is-pulse { animation: room-pulse .9s ease-out 2; }
 @keyframes room-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,213,0,.9); } 100% { box-shadow: 0 0 0 10px rgba(255,213,0,0); } }

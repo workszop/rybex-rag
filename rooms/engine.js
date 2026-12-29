@@ -43,8 +43,8 @@
   'use strict';
   const STATIONS = ['brief', 'data', 'method', 'experiment', 'results'];
   const TXT = {
-    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', homeTitle: 'Zamknijcie panel i zobaczcie cały pokój ze stanowiskami', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', enter3d: 'Pokój 3D', enter3dTitle: 'Przejdźcie do pokoju 3D z tymi samymi stanowiskami', locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', doLabel: 'Do zrobienia', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ', arriveOpen: 'Otwórz zadanie', arriveBack: 'Wróć' },
-    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', homeTitle: 'Close the panel and see the whole room with its stations', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', enter3d: '3D room', enter3dTitle: 'Go to the 3D room with the same stations', locked: 'Finish the current station first: ', todo: 'To go on: ', doLabel: 'To do', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ', arriveOpen: 'Open task', arriveBack: 'Back' },
+    pl: { bar: 'Stanowiska', exit: 'Widok 2D', exitTitle: 'Przełączcie na zwykły widok strony', save: 'Zapisz plik', saveTitle: 'Pobierzcie plik zespołu', wide: 'Poszerz lub zwęź panel', full: 'Otwórz', fullTitle: 'Otwórzcie panel na pełnym ekranie', back: 'Wróć do pokoju', homeTitle: 'Zamknijcie panel i zobaczcie cały pokój ze stanowiskami', backTitle: 'Zamknijcie pełny ekran i wróćcie do pokoju 3D', close: 'Zamknij', prev: 'Poprzednie stanowisko', next: 'Następne stanowisko', back1: 'Wstecz', enter3d: 'Pokój 3D', enter3dTitle: 'Przejdźcie do pokoju 3D z tymi samymi stanowiskami', lockedTag: 'zamknięte', lockedClose: 'Zamknijcie komunikat', lockedMsg: (s, first) => `Stanowisko „${s}” jest jeszcze zamknięte. Najpierw skończcie stanowisko „${first}”.`, locked: 'Najpierw skończcie bieżące stanowisko: ', todo: 'Aby przejść dalej: ', doLabel: 'Do zrobienia', ready: 'Gotowe – możecie przejść dalej.', canvas: 'Pokój 3D. Stanowiska są też dostępne z paska przycisków.', opened: 'Otwarte stanowisko: ', arriveOpen: 'Otwórz zadanie', arriveBack: 'Wróć' },
+    en: { bar: 'Stations', exit: '2D view', exitTitle: 'Switch to the plain page view', save: 'Save file', saveTitle: 'Download the team file', wide: 'Widen or narrow panel', full: 'Open', fullTitle: 'Open the panel full screen', back: 'Back to the room', homeTitle: 'Close the panel and see the whole room with its stations', backTitle: 'Leave full screen and return to the 3D room', close: 'Close', prev: 'Previous station', next: 'Next station', back1: 'Back', enter3d: '3D room', enter3dTitle: 'Go to the 3D room with the same stations', lockedTag: 'locked', lockedClose: 'Close the message', lockedMsg: (s, first) => `Station “${s}” is still locked. Finish station “${first}” first.`, locked: 'Finish the current station first: ', todo: 'To go on: ', doLabel: 'To do', ready: 'Done – you can go on.', canvas: '3D room. The stations are also available from the button bar.', opened: 'Station opened: ', arriveOpen: 'Open task', arriveBack: 'Back' },
   };
   // The walk through a room: five stations in a fixed order. The guide at the bottom names the next one, the panel
   // says what to do at this one (opts.steps overrides the lines per station: { brief: 'text' | { pl, en }, ... }).
@@ -175,11 +175,16 @@
     const arriveOpenBtn = el('button', { type: 'button', class: 'room-arrive-open' }, `${L.arriveOpen} \u2192`);
     const arriveBackBtn = el('button', { type: 'button', class: 'room-arrive-back' }, `\u2190 ${L.arriveBack}`);
     const arriveEl = el('div', { class: 'room-arrive', hidden: true }, [arriveBackBtn, arriveTitle, arriveOpenBtn]);
-    rootEl.append(hint, bar, panel, arriveEl, liveEl);
+    // A locked station was tried: says so, names the station to finish first and offers to go there.
+    const lockText = el('p', { class: 'room-locked-text' }), lockGo = el('button', { type: 'button', class: 'room-arrive-open' });
+    const lockX = el('button', { type: 'button', class: 'room-locked-x', 'aria-label': L.lockedClose, title: L.lockedClose }, '\u00d7');
+    const lockEl = el('div', { class: 'room-locked', hidden: true }, [lockText, lockGo, lockX]);
+    rootEl.append(hint, bar, panel, arriveEl, lockEl, liveEl);
     host.append(rootEl);
     setPanels(opts.panels || {});
 
-    let station = 'none', arrived = null, disposed = false, pendingOpen = 0;
+    let station = 'none', arrived = null, disposed = false, pendingOpen = 0, lockTimer = 0;
+    const lockHide = () => { clearTimeout(lockTimer); lockEl.hidden = true; };
     const setArrived = s => {
       arrived = s && STATIONS.includes(s) ? s : null;
       rootEl.dataset.roomArrived = arrived || 'none';
@@ -232,7 +237,7 @@
       for (const s of STATIONS) {
         const st = gDone(s) ? 'done' : s === fr ? 'next' : 'locked', b = btns[s];
         b.classList.toggle('is-done', st === 'done'); b.classList.toggle('is-next', st === 'next'); b.classList.toggle('is-locked', st === 'locked');
-        b.disabled = st === 'locked'; b.setAttribute('aria-disabled', String(st === 'locked')); b.title = st === 'locked' && fr ? L.locked + `${numOf(fr)}. ${titleOf(fr)}` : '';
+        b.setAttribute('aria-disabled', String(st === 'locked')); b.title = st === 'locked' && fr ? L.locked + `${numOf(fr)}. ${titleOf(fr)}` : '';
         b.querySelector('.room-btn-state').textContent = st === 'done' ? ` (${G.seen})` : st === 'next' ? ` (${G.nextMark})` : ` (${L.locked.replace(/: $/, '')})`;
         const tag = g.tags && g.tags[s], tagEl = b.querySelector('.room-tag'); tagEl.textContent = tag || ''; tagEl.hidden = !tag;
         states[s] = st;
@@ -275,7 +280,7 @@
       for (const k of STATIONS) { slots[k].hidden = k !== s; btns[k].setAttribute('aria-pressed', String(k === s)); }
       titleEl.textContent = titleOf(s);
       panel.hidden = false; hint.classList.add('is-gone');
-      liveEl.textContent = L.opened + titleOf(s);
+      lockHide(); liveEl.textContent = L.opened + titleOf(s);
       // Keep focus on the panel's own buttons (prev/next) or inside the shown slot; otherwise start at the title.
       const a = document.activeElement;
       if (!a || !(head.contains(a) || slots[s].contains(a))) titleEl.focus({ preventScroll: true });
@@ -288,10 +293,20 @@
     // User-initiated: in zoom rooms glide to the desk and WAIT for a click to open the exercise;
     // clicking the same station again (or its "Otwórz zadanie" button) opens it immediately.
     // A locked station (wizard): say which station comes first and point at it.
-    function refuse(s) { const fr = frontier(); liveEl.textContent = L.locked + (fr ? `${numOf(fr)}. ${titleOf(fr)}` : ''); if (fr) { const b = btns[fr]; b.classList.remove('is-pulse'); void b.offsetWidth; b.classList.add('is-pulse'); } }
+    function refuse(s) {
+      const fr = frontier(); if (!fr) return;
+      const name = k => `${numOf(k)}. ${titleOf(k)}`;
+      lockText.textContent = L.lockedMsg(name(s), name(fr)); lockGo.textContent = `${G.go}: ${name(fr)} \u2192`; lockGo.hidden = station === fr;
+      lockEl.style.top = `${Math.max(8, bar.getBoundingClientRect().bottom + 12)}px`; lockEl.hidden = false;
+      lockEl.classList.remove('is-new'); void lockEl.offsetWidth; lockEl.classList.add('is-new');
+      clearTimeout(lockTimer); lockTimer = setTimeout(lockHide, 9000);
+      liveEl.textContent = ''; requestAnimationFrame(() => { liveEl.textContent = lockText.textContent; });
+      const b = btns[fr]; b.classList.remove('is-pulse'); void b.offsetWidth; b.classList.add('is-pulse');
+    }
     function visit(s) {
       clearTimeout(pendingOpen);
       if (!allowed(s)) { refuse(s); return; }
+      lockHide();
       if (!g3) { show(s); return; }
       if (g3.zoom) {
         if (arrived === s) { show(s); return; }
@@ -337,6 +352,8 @@
     on(homeBtn, 'click', () => { close(); if (g3 && g3.glideHome) g3.glideHome(); });
     on(onwardBtn, 'click', () => { if (onwardBtn.disabled) return; if (gateNow && subNext != null && subGo) { subGo(subNext); body.scrollTop = 0; if (flat) rootEl.scrollIntoView({ block: 'start' }); return; } if (onwardTo) open(onwardTo); else if (gateNow && finishGo) { close(); finishGo(); } else close(); });
     on(backBtn, 'click', () => { if (gateNow && subBack != null && subGo) { subGo(subBack); body.scrollTop = 0; return; } const i = STATIONS.indexOf(station); if (i > 0) open(STATIONS[i - 1]); });
+    on(lockGo, 'click', () => { const fr = frontier(); lockHide(); if (fr) visit(fr); });
+    on(lockX, 'click', lockHide);
     on(guideBtn, 'click', () => { if (guideTo) visit(guideTo); else if (gateNow && finishGo) finishGo(); });
     on(arriveOpenBtn, 'click', () => { if (arrived) show(arrived); });
     on(arriveBackBtn, 'click', () => { clearTimeout(pendingOpen); setArrived(null); if (g3 && g3.glideHome) g3.glideHome(); });
@@ -358,7 +375,7 @@
       if (!window.ClayRoom || !supported()) throw new Error(!window.ClayRoom ? 'clay room missing' : 'WebGL unavailable');
       g3 = window.ClayRoom.mount({
         root: rootEl, panel, lang, reducedMotion, text: { canvas: L.canvas, zoomIn: baseGuide.zoomIn, zoomOut: baseGuide.zoomOut, zoomBar: baseGuide.zoomBar },
-        titleOf: s => `${numOf(s)}. ${titleOf(s)}`, station: () => station, visit, leave: () => { clearTimeout(pendingOpen); setArrived(null); }, onFail: toFallback,
+        titleOf: s => `${numOf(s)}. ${titleOf(s)}${allowed(s) ? '' : ` \u2013 ${L.lockedTag}`}`, station: () => station, visit, leave: () => { clearTimeout(pendingOpen); setArrived(null); }, onFail: toFallback,
       });
       handle._debug = g3.debug;
     } catch (e) {

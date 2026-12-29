@@ -25,7 +25,24 @@ try {
     await p.click('.room-arrive-open'); await p.waitForFunction((k) => document.querySelector('.room-root').dataset.roomStation === k, k);
   };
   const home = async () => { await p.click('[data-room-home]'); await p.waitForTimeout(1200); }, done = (k) => p.waitForFunction((k) => document.querySelector(`.room-btn[data-station=${k}]`).classList.contains('is-done'), k).then(() => ok(true, `"${k}" is finished`));
-  ok(await p.$eval('.room-btn[data-station=data]', (e) => e.disabled), 'station 2 is locked at the start');
+  // A locked station answers a click: on the bar and on the furniture itself.
+  const told = (n) => p.$eval('.room-locked', (e, n) => !e.hidden && e.textContent.includes(n) && /zamknięte/.test(e.textContent), n);
+  await p.click('.room-btn[data-station=data]', { force: true }); ok(await told('2. '), 'a locked station on the bar says it is locked'); await p.waitForTimeout(350); await shot('locked');
+  const box = await p.$eval('.room-locked', (e) => { const r = e.getBoundingClientRect(), b = document.querySelector('.room-toolbar').getBoundingClientRect(); return [r.left, innerWidth - r.right, r.top - b.bottom]; }); ok(box.every((v) => v >= 0), 'the message fits under the bar', String(box));
+  await p.click('.room-locked-x'); ok(await p.$eval('.room-locked', (e) => e.hidden), 'the message closes');
+  if (mode === 'lab') {
+    const cv = await p.locator('#roomHost canvas').boundingBox(); let hit = null;
+    for (let y = 0.25; y < 0.8 && !hit; y += 0.06) for (let x = 0.05; x < 0.95 && !hit; x += 0.04) {
+      const at = [cv.x + cv.width * x, cv.y + cv.height * y]; await p.mouse.move(...at);
+      const t = await p.$eval('.clay-tag', (e) => (e.hidden ? '' : e.textContent));
+      if (/zamknięte/.test(t) && await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS', at)) hit = t;
+    }
+    ok(!!hit, 'locked furniture is labelled as locked');
+    const a = await pl(); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(400); const z = await pl();
+    ok(await told(hit.split(' \u2013')[0]) && Math.hypot(a.x - z.x, a.z - z.z) < 0.05, `a click on it says so and the robot stays (${hit})`); await shot('locked-furniture');
+    await p.click('.room-locked .room-arrive-open'); await p.waitForFunction(() => document.querySelector('.room-root').dataset.roomArrived === 'brief'); ok(await p.$eval('.room-locked', (e) => e.hidden), 'its button leads to station 1');
+    await p.click('.room-arrive-back'); await p.keyboard.down('KeyS'); await p.waitForTimeout(900); await p.keyboard.up('KeyS');
+  }
   await travel('brief'); await shot('panel-brief');
   if (mode === 'lab') {
     ok(await p.evaluate(() => getComputedStyle(document.querySelector('.room-panel')).fontFamily) .then((f) => !/clay/i.test(f)), 'the panel is the app\'s own');
