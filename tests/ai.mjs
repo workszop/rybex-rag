@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 8796, BASE = `http://127.0.0.1:${PORT}`, MOCK = `${BASE}/mock`;
 // rooms=0: the lab as the plain page (the walk-in 3D rooms have their own test, tests/clay.mjs).
-const APP = (q = '') => `${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent(MOCK)}&rooms=0&i18n=all${q}`;
+const APP = (q = '') => `${BASE}/index.html?ai=${encodeURIComponent(MOCK)}&rooms=0&i18n=all${q}`;
 const want = process.argv.slice(2);
 const run = s => !want.length || want.includes(s);
 
@@ -115,7 +115,7 @@ try {
     await mock('replay', { method: 'POST', body: rec });
     await p.close();
     const ctx = await browser.newContext(); const q = await ctx.newPage(); q.errs = [];
-    await q.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
+    await q.goto(`${BASE}/index.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
     await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
     await q.evaluate(() => { S.ai.code = 'test-code'; S.ai.model = 'deepseek'; });
     const rp = await q.evaluate(async () => { const x = await callModel({ messages: [{ role: 'system', content: 'Odpowiadaj na podstawie fragmentów.' }, { role: 'user', content: '[PROCES-01 §1] Szew co 30 minut.\nPytanie: jak często?' }] }); return { replayed: x.replayed, a: x.data && x.data.answer }; });
@@ -124,7 +124,7 @@ try {
     ok('unreachable Worker, not in replay -> network error', miss === 'network', miss);
     await ctx.close();
     const ctx3 = await browser.newContext(); const q3 = await ctx3.newPage();
-    await q3.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
+    await q3.goto(`${BASE}/index.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
     await q3.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
     const par = await q3.evaluate(async () => { S.ai.code = 'test-code'; S.ai.model = 'deepseek';
       const msgs = [{ role: 'system', content: 'Odpowiadaj na podstawie fragmentów.' }, { role: 'user', content: '[PROCES-01 §1] Szew co 30 minut.\nPytanie: jak często?' }];
@@ -271,7 +271,7 @@ try {
     await p.close();
     const ctxR = await browser.newContext({ viewport: { width: 1440, height: 900 } }); const q = await ctxR.newPage(); q.errs = [];
     q.on('pageerror', e => q.errs.push(e.message));
-    await q.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
+    await q.goto(`${BASE}/index.html?ai=${encodeURIComponent('http://127.0.0.1:9')}&rooms=0&i18n=all#/lab/rag`);
     await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
     await q.evaluate(() => { S.ai.code = 'test-code'; S.ai.model = 'deepseek'; save(); render(); });
     await q.click('#ragBuildBtn');
@@ -559,7 +559,7 @@ try {
       return p;
     };
     const h = await openVision(APP()); const viaHttp = await h.evaluate(visState), httpRes = await trainVis(h); await h.close();
-    const p = await openVision(pathToFileURL(path.join(ROOT_DIR, 'rybex-ai-workshop.html')).href);
+    const p = await openVision(pathToFileURL(path.join(ROOT_DIR, 'index.html')).href);
     const viaFile = await p.evaluate(visState);
     ok('file:// loads all 210 photos', viaFile.sets === '90,60,60' && viaFile.src === 'photo' && viaFile.n === 210 && viaFile.broken === 0, JSON.stringify(viaFile));
     ok('file:// photos are the same bytes as the served images (bundle up to date)', viaFile.key === viaHttp.key && viaHttp.src === 'photo', `${viaFile.key} vs ${viaHttp.key}`);
@@ -573,10 +573,10 @@ try {
     // Without the bundle next to it, the page falls back to drawn cans and says how to fix it.
     const lone = fs.mkdtempSync(path.join(os.tmpdir(), 'rybex-file-'));
     // the app without its photo bundle: the page, its styles and scripts, the icons; no assets/ folder at all
-    fs.copyFileSync(path.join(ROOT_DIR, 'rybex-ai-workshop.html'), path.join(lone, 'rybex-ai-workshop.html'));
+    fs.copyFileSync(path.join(ROOT_DIR, 'index.html'), path.join(lone, 'index.html'));
     for (const d of ['css', 'js']) fs.cpSync(path.join(ROOT_DIR, d), path.join(lone, d), { recursive: true });
     fs.mkdirSync(path.join(lone, 'vendor')); fs.copyFileSync(path.join(ROOT_DIR, 'vendor', 'icons.js'), path.join(lone, 'vendor', 'icons.js'));
-    const q = await openVision(pathToFileURL(path.join(lone, 'rybex-ai-workshop.html')).href);
+    const q = await openVision(pathToFileURL(path.join(lone, 'index.html')).href);
     const miss = await q.evaluate(visState);
     ok('file:// without the bundle -> drawn fallback, no errors', miss.src === 'synthetic' && miss.reason === 'file' && !q.errs.length, JSON.stringify(miss) + q.errs.join('|'));
     ok('file:// fallback text names the bundle command', /vision-bundle/.test(await q.$eval('#proto', e => e.textContent)));
@@ -644,7 +644,7 @@ try {
     await p.close();
 
     const ctx2 = await browser.newContext(); const q = await ctx2.newPage();
-    await q.goto(`${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent('https://evil.example')}#/home`);
+    await q.goto(`${BASE}/index.html?ai=${encodeURIComponent('https://evil.example')}#/home`);
     await q.waitForFunction(() => document.documentElement.classList.contains('app-ready'));
     ok('?ai= pointing outside localhost is ignored', await q.evaluate(() => AI_URL === AI_DEFAULT_URL));
     await ctx2.close();

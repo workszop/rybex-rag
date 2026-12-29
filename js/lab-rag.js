@@ -2,7 +2,7 @@
 // fragments, turn every fragment into a vector with a ready embedding model (through the class Worker), keep the vectors in the
 // browser, then ask: the question becomes a vector, the nearest fragments are found by exact cosine similarity and the language
 // model answers only from them. Every number on screen comes from a real operation. No model is trained here.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Questions ───
 // Hidden test questions: one direct, two para, one version, two context, one multi, one long and four out of scope; the example chips and the challenge question stay in the tuning set.
 // A test question must not be asked or solved anywhere earlier (demos, memo problems, chat examples); tests/audit-port.mjs checks it. At least 4 out of scope here and 6 in practice: the evaluation-set demo calls fewer unstable.

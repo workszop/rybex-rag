@@ -1,6 +1,6 @@
 # RAG Lab – Rybex
 
-**Pages:** `index.html` is the guided workshop, so https://rybex-rag.workszop.org/ opens it directly. `alternative_index.html` is its former address and only forwards to it; the query string and the hash are kept. `old_index.html` forwards there too. The full workshop, `rybex-ai-workshop.html`, is no longer taught: nothing in the app links to it, and only the tests and tools still open it.
+**Pages:** `index.html` is the guided workshop, so https://rybex-rag.workszop.org/ opens it directly. `alternative_index.html` is its former address and only forwards to it; the query string and the hash are kept. `old_index.html` and `rybex-ai-workshop.html` (the full workshop, no longer taught) forward there too.
 
 A copy of the Rybex workshop app (branch `simple` of `workszop/rybex`) cut down to one track: the **company knowledge assistant (RAG)**. Participants build a RAG pipeline on 12 Rybex documents (choose documents, fragment size and overlap, build the vector base, ask questions, run the practice set, reveal the final test once) inside the same nine-step guided path, company website, demos, risk cards, architecture and report.
 
@@ -13,7 +13,7 @@ Removed from the upstream app:
 
 Changed: every team works on the knowledge assistant from the start (`track:'rag'`), step 3 of the path is "Zadanie i kryterium" (read the memo, write a success criterion), and the "Pokażcie przykład zespołu" preview is a knowledge-assistant project. Team files from the full app load, with entries of the other tracks dropped.
 
-Not yet adapted: `tests/guided.mjs`, `tests/ai.mjs`, `prezentacja.html`, `tools/record-replay.mjs` and `replay.json` still cover all five tracks. `tests/i18n.mjs` passes; in `guided.mjs` the `ragdata` and `ragtypes` sections pass, and sections that drive the removed labs fail in their own test code.
+Not yet adapted: `tests/guided.mjs`, `tests/ai.mjs`, `tools/record-replay.mjs` and `replay.json` still cover all five tracks. `tests/i18n.mjs` passes; in `guided.mjs` the `ragdata` and `ragtypes` sections pass, and sections that drive the removed labs fail in their own test code.
 
 The cost demo ("Tokeny i koszt") fetches live prices of the newest Claude Sonnet and GPT Terra models from OpenRouter's public model list; the last good result is cached in localStorage for use offline. In the 3D room the experiment station opens full window on screens wider than 900 px (`fullStations` in `Rooms.mount`).
 
@@ -29,7 +29,7 @@ Workshop app for running an AI project end to end for Rybex, a canned-fish manuf
 
 The vision lab now loads the separately generated can dataset from `assets/vision-generated/web/`; the previous dataset remains in `assets/vision-realistic/web/`. Its defect classes are generation-prompt labels and have not been visually verified, so experiment scores are provisional and a perfect score is not expected. Rebuild the local-file bundle with `node tools/vision-bundle.mjs` after changing the new dataset. The photos are WebP re-encodes of the earlier JPEGs (git history), 2.9 MB instead of 7.5 MB.
 
-- A static page with no build step: `rybex-ai-workshop.html` (the shell), `css/`, `js/` and `i18n/` next to it (see Code layout below). Also shipped: the vision photo set (`assets/vision-generated/web/`) and four product images for the company site (`assets/products/`). Team work is stored in the browser and can be exported as a team file.
+- A static page with no build step: `index.html` (the shell), `css/`, `js/` and `i18n/` next to it (see Code layout below). Also shipped: the vision photo set (`assets/vision-generated/web/`) and four product images for the company site (`assets/products/`). Team work is stored in the browser and can be exported as a team file.
 - Rybex data: 210 photo-style can images (`assets/vision-generated/web/`, 320×400 WebP, about 3 MB; drawn images are the fallback when they cannot load; the photos load on the first visit to the vision lab or the image folder), plus synthetic sales history, sensor readings, complaints and company documents (12: procedures PROCES-01…08, a seamer workstation instruction, a quality FAQ, a procedure-change notice and one archived procedure version).
 - Every lab is one guided exercise in building an AI solution, in five steps that match the five room stations: Zadanie (the task), Dane (the data), Budowa (build), Eksperyment (run, look at the mistakes, change one thing, save) and Wynik (the final check on data the solution did not see). A step strip in the lab header (`#labSteps`) shows where the team is. A result is always shown on its own (counts and mistakes), never against another method, another model or another run.
 - Five tracks: vision, knowledge assistant, complaints, demand forecast, machine failures. The vision set includes borderline cases (shallow dents, small label shifts, light smudges, harmless glare, soft print). All keep the practice set / final test discipline: the vision, knowledge-assistant and complaints labs have a hidden final test that is revealed once; the forecast is checked on the last months hidden from the model, the machine-failure model on minutes 300 to 600.
@@ -99,7 +99,7 @@ Each lab task opens in its own first-person 3D room: line 2 of the production ha
 - 2D toggle: "Widok 2D" (2D view) in the toolbar switches to the plain page, and "Wejdźcie do pokoju 3D" (Enter the 3D room) switches back. The choice is saved with the browser state. `?rooms=0` forces the plain page without saving anything (the older test suites use it).
 - Fallback: without WebGL2, or when the room fails to start, the lab is shown as the plain page with a one-line notice. If the GPU drops the 3D view later, the toolbar and panels stay and only the 3D picture goes.
 - The room shows real app data: can photos on the vision monitor (they replace the drawn cans as soon as the photos load), document codes, complaint categories, one product's sales and a vibration window.
-- The knowledge-assistant room is sculpted in clay with the claymation kit by fournarin (MIT, `rooms/clay/LICENSE`) and three.js 0.162. The robot walks to a station by itself; the prompt "Otwórz zadanie" appears when it has arrived. A click on a locked station, on the bar or in the room, shows a message that names the station to finish first (`refuse` in `rooms/engine.js`). `node tools/room-shots.mjs` retakes the pictures of the room used in the two workshop decks. The camera always stays inside the room. The exercises in the panels are the app's own.
+- The knowledge-assistant room is sculpted in clay with the claymation kit by fournarin (MIT, `rooms/clay/LICENSE`) and three.js 0.162. The robot walks to a station by itself; the prompt "Otwórz zadanie" appears when it has arrived. A click on a locked station, on the bar or in the room, shows a message that names the station to finish first (`refuse` in `rooms/engine.js`). `node tools/room-shots.mjs` retakes the pictures of the room used in the workshop deck. The camera always stays inside the room. The exercises in the panels are the app's own.
 - Files: `rooms/engine.js` (toolbar, guide, prompts, panels), `rooms/clay-room.js` (the built room) and `rooms/rooms.css`. They are classic scripts, so the room also works from `file://`.
 - Sources of the room, in `rooms/clay/`: `scenes/room.js` (the sculpting, the robot, the camera), `src/logic.js` (walking), `src/clay-room.js` (connects the room to the engine), `lib/` and `stage/` (the kit). After a change there:
 
@@ -125,15 +125,11 @@ Team files are JSON with `version: 3` (`FILE_VERSION`). Version 3 adds the path,
 
 ### Trainer mode
 
-Open the app with `?trainer=1` (for example `rybex-ai-workshop.html?trainer=1#/trainer`). The flag is never saved: a reload without it is the participant view. It is a convenience, not access control: any participant who knows the parameter can add it to the address. It adds a "Tryb prowadzącego" chip in the header that opens `#/trainer`, where the trainer sees the progress of the eight local team slots of this browser and of team files imported from the participants' laptops (select several JSON files at once; they stay in memory only and are never written to a slot). The tables show the task, path steps, experiments, test views, whether the final test result is saved, quizzes, risk cards, go-live decisions, notes, news read, intranet opened and contact form sent, never a test-set score; "Pobierz CSV" exports both tables for Excel. The `replay.json` download in the AI panel and the skipping of the reveal gate and of the note requirement are also trainer-only. The class code never appears in the trainer view, the CSV, reports or team files.
+Open the app with `?trainer=1` (for example `index.html?trainer=1#/trainer`). The flag is never saved: a reload without it is the participant view. It is a convenience, not access control: any participant who knows the parameter can add it to the address. It adds a "Tryb prowadzącego" chip in the header that opens `#/trainer`, where the trainer sees the progress of the eight local team slots of this browser and of team files imported from the participants' laptops (select several JSON files at once; they stay in memory only and are never written to a slot). The tables show the task, path steps, experiments, test views, whether the final test result is saved, quizzes, risk cards, go-live decisions, notes, news read, intranet opened and contact form sent, never a test-set score; "Pobierz CSV" exports both tables for Excel. The `replay.json` download in the AI panel and the skipping of the reveal gate and of the note requirement are also trainer-only. The class code never appears in the trainer view, the CSV, reports or team files.
 
 ## Presentation
 
-The Polish workshop deck is `prezentacja.html`, served at `https://rybex.warsztaty-ai.com/prezentacja.html`. Press `F` for full screen and `S` for the speaker view. The deck loads reveal.js from a CDN (jsDelivr), so open it once on the venue network before class: if jsDelivr is blocked there, it falls back to one long page.
-
-Four `[uzupełnij: …]` placeholders on slides 1, 23, 25 and 27 must be filled in before each workshop; `node tests/presentation.mjs facts` lists them.
-
-The screenshots in `assets/presentation/` come from the real app. Refresh them with `node tools/presentation-shots.mjs` (modes `base`, `ai`, `all`). The two AI shots need the class code and spend a few cents of class budget: `CC=<class code> node tools/presentation-shots.mjs ai`. The class server caches identical requests, so a retake on the same day as the previous one is refused by the tool when the run comes back cached; change the prompt sentence in `aiShots` and run again.
+The workshop deck is `rybex-rag-workszop-alt.html`, served at https://rybex-rag.workszop.org/rybex-rag-workszop-alt.html. Its pictures are in `assets/workszop-alt/` (two in `assets/workszop/`); `node tools/room-shots.mjs` retakes the ones of the 3D room.
 
 ## Code layout
 
@@ -141,7 +137,7 @@ Classic scripts and plain CSS, no bundler, no modules (they must keep working fr
 
 | Path | What it holds |
 |---|---|
-| `rybex-ai-workshop.html` | The shell: head, markup, and the ordered `<link>` and `<script defer>` tags |
+| `index.html` | The shell: head, markup, and the ordered `<link>` and `<script defer>` tags |
 | `css/tokens.css`, `css/app.css`, `css/overrides.css` | Design tokens, the app styles, and the later focus-pass layers that override `app.css` on purpose (fold a rule back into `app.css` when you touch it) |
 | `js/*.js` | The app in load order: `data`, `docs`, `constants`, `state`, `helpers`, `vision-engine`, `ai-client`, `logging`, `routing-path`, `views-start`, `site-personas`, `demos`, `lab-core`, `lab-vision`, `prompt-versions`, `lab-rag`, `lab-complaints`, `lab-forecast`, `lab-maint`, `challenges`, `golive`, `deliver`, `trainer`, `main` |
 | `i18n/en.js` | The English texts, keyed by the Polish text |
@@ -156,18 +152,17 @@ Classic scripts and plain CSS, no bundler, no modules (they must keep working fr
 
 ```bash
 cd tests && npm install
-npm test                   # the suites below, one after another (presentation.mjs without `ai`)
+npm test                   # the suites below, one after another
 node i18n.mjs              # every T('...') has an English entry; the dictionary is fetched only for English readers
 node ai.mjs                # app probes against a mock gateway (no real calls)
 node vision-realistic.mjs  # photo asset loading and fallback
 node vision-generated-baseline.mjs  # the trained vision model on the real photos: the measured numbers of four settings
 node guided.mjs [section]  # guided path probes; run one or more sections by name
-node presentation.mjs [section]  # slide deck probes; no section runs shots, deck and facts. `ai` runs only when named: it makes one activation attempt with a wrong code and spends nothing (the paid part is `presentation-shots.mjs ai`)
 ```
 
 `guided.mjs` sections: `smoke state gloss recap story path quiz labstart vistrain note exit1 gate site world risk golive challenge badges example exit2 trainer a11y copy final fresh ragdata ragtypes persona simplify simplify2 labsteps nocompare oldfile` (`vistrain` covers the training of the vision model; `PW_TIMEOUT=<ms>` shortens the waits while iterating on one section). The WCAG contrast walker used by its `a11y` section and by the regression suite is shared in `tests/contrast.mjs`.
 
-The gateway has its own tests (edu-gateway repo); `tests/worker.mjs`, which covered the old Worker, is retired. `FACTS_PORT=<port>` moves the server of `presentation.mjs facts` off 8794.
+The gateway has its own tests (edu-gateway repo); `tests/worker.mjs`, which covered the old Worker, is retired.
 
 `ux-audit/regression.mjs` holds the UI and accessibility regression checks. It needs the app served on port 8794 and Playwright importable from `ux-audit/` (ESM ignores `NODE_PATH`, so link the test dependencies once). Run it on its own, not at the same time as `npm test`:
 

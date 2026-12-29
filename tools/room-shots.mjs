@@ -1,4 +1,4 @@
-// Pictures of the 3D room for the two workshop decks (assets/workszop/ and assets/workszop-alt/). Needs Chrome, a GPU and Python with Pillow.
+// Pictures of the 3D room for the workshop deck (assets/workszop-alt/). Needs Chrome, a GPU and Python with Pillow.
 // Usage (from the repo root): node tools/room-shots.mjs
 // Prints where the highlighted button sits in each picture, in percent: the numbers for the .spot frame on its slide.
 import { chromium } from '../tests/node_modules/playwright/index.mjs';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = 8874, BASE = `http://127.0.0.1:${PORT}`, W = 1200, H = 675;
-const DECKS = [['rybex-ai-workshop.html', 'workszop', 'room-3d'], ['index.html', 'workszop-alt', 'room']];
+const DECKS = [['index.html', 'workszop-alt', 'room']];
 const srv = spawn('node', [path.join(ROOT, 'tests', 'mock-server.mjs'), String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((r) => srv.stdout.once('data', r));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'room-shots-'));

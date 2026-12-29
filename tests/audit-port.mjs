@@ -7,10 +7,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), PORT = +process.env.AP_PORT || 8843, BASE = `http://127.0.0.1:${PORT}`, MOCK = `${BASE}/mock`;
-const APP = q => `${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent(MOCK)}&i18n=all${q}`;
+const APP = q => `${BASE}/index.html?ai=${encodeURIComponent(MOCK)}&i18n=all${q}`;
 const srv = spawn('node', [path.join(HERE, 'mock-server.mjs'), String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((r, j) => { srv.stdout.once('data', r); srv.once('exit', c => j(new Error('mock server exited ' + c))); });
-const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch()).catch(e => { srv.kill(); throw e; });
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] }).catch(() => chromium.launch()).catch(e => { srv.kill(); throw e; });
 let pass = 0, fail = 0;
 const ok = (id, cond, detail = '') => { if (cond) { pass++; console.log('  PASS', id); } else { fail++; console.log('  FAIL', id, detail); } };
 const want = process.argv.slice(2);  // sections by the start of their name, e.g. scoring walk
@@ -21,7 +21,7 @@ async function open(q = '&rooms=0', hash = '#/home') {
   await p.goto(APP(q) + hash, { timeout: 30000 }); await p.waitForFunction(() => document.documentElement.classList.contains('app-ready')); return p;
 }
 // A team that passed Dane, with every file read and the documents in force in the base.
-const seed = p => p.evaluate(() => { const t = team(); t.name = 'Test'; t.onboardedAt = 'x'; t.goal = '8 z 10 poprawnych'; t.seen.data = true; t.dataOk = true;
+const seed = p => p.evaluate(() => { const t = team(); t.name = 'Test'; t.onboardedAt = 'x'; t.goal = '8 z 10 poprawnych'; t.goalAccuracy = 80; t.goalRefusal = 100; t.goalSavedAt = 'x'; t.seen.data = true; t.dataOk = true;
   t.dataFolders = DATA_FOLDERS.filter(g => g.kind === 'useful').map(g => g.id); t.lab.rag.read = DOCS.map(d => d.id);
   t.lab.rag.docs = DOCS.map(d => d.id).filter(id => ragDocVisible(id) && !/^(ARCH|OLD|PROJ|EMPTY|BROKEN)-/.test(id)); save(); });
 const connect = async p => { await p.evaluate(async () => { S.ai.code = 'test-code'; save(); await aiCheck(); }); };

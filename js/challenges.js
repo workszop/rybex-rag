@@ -1,5 +1,5 @@
 // js/challenges.js - Challenges: the optional challenge of the knowledge-assistant track.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── Challenges (spec 4.8): one optional challenge per track ───
 // Checked on what the team built (the chat), never on a final-test result. A fresh team starts open.
 function CHALLENGES(){return{

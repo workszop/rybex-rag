@@ -1,5 +1,5 @@
 // js/demos.js - Views: demos, risk cards and the demo quizzes.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── View: demos ───
 // The alternative shell sets this flag before the deferred scripts run.  Keep the
 // original workshop copy unchanged: the simpler copy is deliberately scoped to

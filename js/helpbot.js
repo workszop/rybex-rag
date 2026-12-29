@@ -1,5 +1,5 @@
 // js/helpbot.js - Pomocnik warsztatów: the robot in the bottom-right corner opens a chat for students who are stuck.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // It works only once the class code is connected (AIS.state==='ready') and uses the lab's model (S.ai.model) through
 // the class gateway (callModel). It knows how the app works (HELP_GUIDE), sees where the team stands (helpContext) and may
 // read the app's own source from the public GitHub repo when the guide is not enough (HELP_FILES, at most 2 rounds).

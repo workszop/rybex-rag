@@ -14,12 +14,12 @@ let pass = 0, fail = 0;
 const ok = (id, cond, detail = '') => { if (cond) { pass++; console.log('  PASS', id); } else { fail++; console.log('  FAIL', id, detail); } };
 
 // ─── Static: the page shell ───
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), full = fs.readFileSync(path.join(ROOT, 'rybex-ai-workshop.html'), 'utf8');
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const assets = h => [...h.matchAll(/(?:href|src)="((?:css|js|rooms|vendor|i18n)\/[^"?]+)(?:\?v=(\w+))?"/g)].map(m => [m[1], m[2]]);
 console.log('shell');
 ok('every local asset exists and carries one version, the same as ASSET_V', assets(html).every(([f, v]) => fs.existsSync(path.join(ROOT, f)) && v === html.match(/ASSET_V='(\w+)'/)[1]), JSON.stringify(assets(html).filter(([, v]) => !v)));
-ok('loads every script of the full workshop', assets(full).every(([f]) => assets(html).some(([g]) => g === f)), assets(full).filter(([f]) => !assets(html).some(([g]) => g === f)).join());
-ok('asset-version.sh stamps both pages', /PAGES=\(rybex-ai-workshop\.html index\.html\)/.test(fs.readFileSync(path.join(ROOT, 'tools/asset-version.sh'), 'utf8')));
+{ const all = fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f), here = assets(html).map(([f]) => f); ok('loads every app script', all.every(f => here.includes(f)), all.filter(f => !here.includes(f)).join()); }
+ok('asset-version.sh stamps the page', /PAGES=\(index\.html\)/.test(fs.readFileSync(path.join(ROOT, 'tools/asset-version.sh'), 'utf8')));
 ok('no inline styles besides the boot gate', (html.match(/<style>/g) || []).length === 2);
 
 const srv = spawn('node', [path.join(HERE, 'mock-server.mjs'), String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -32,7 +32,7 @@ const errs = [];
   await p.route(u => u.pathname === '/', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html })); // the mock server has no directory index
   await p.goto(`${BASE}/alternative_index.html?i18n=all#/data`); await p.waitForURL(u => !u.pathname.includes('alternative')); await ready();
   ok('address: the former page forwards to the root, query and hash kept', p.url().startsWith(`${BASE}/?i18n=all`) && p.url().includes('#/data'), p.url());
-  await p.goto(`${BASE}/old_index.html`); await p.waitForURL(u => !u.pathname.includes('old_index')); ok('address: the archived front page leads here, not to the full workshop', new URL(p.url()).pathname === '/', p.url());
+  for (const old of ['old_index.html', 'rybex-ai-workshop.html']) { await p.goto(`${BASE}/${old}#/data`); await p.waitForURL(u => !u.pathname.includes(old)); await ready(); ok(`address: ${old} leads to the guided workshop`, new URL(p.url()).pathname === '/' && p.url().endsWith('#/data') && await p.evaluate(() => window.simpleWorkshop === true), p.url()); }
   ok('nothing in the app links to the full workshop', !(await p.$('a[href*="rybex-ai-workshop"]')) && !html.includes('rybex-ai-workshop')); await ctx.close();
 }
 async function open(hash, { page, q, seed } = {}) {
@@ -184,14 +184,6 @@ const sections = {
     const p = await open('#/home');
     const d = await p.evaluate(() => ['pl', 'en'].flatMap(l => { S.lang = l; const plain = Object.fromEntries(TK.map(k => [k, PAGE_TASKS(k)])); window.simpleWorkshop = false; const f = Object.fromEntries(TK.map(k => [k, PAGE_TASKS(k)])); window.simpleWorkshop = true; return TK.flatMap(k => plain[k].map((x, i) => f[k][i] && x[1] === f[k][i][1] ? `${l} ${k}.${i}` : null)); }).filter(Boolean), await p.evaluate(() => { window.TK = ['brief', 'data', 'demos.life', 'demos.split', 'demos.metr', 'demos.tok', 'demos.rag', 'demos.risk', 'arch']; }));
     ok('tasks: every task box uses the plain wording', !d.length, d.join()); await p.context().close();
-  },
-  async full() {
-    // The full workshop shares the scripts: its own wording and goal field stay.
-    const p = await open('#/brief', { page: 'rybex-ai-workshop.html' });
-    ok('full workshop: one goal in words', !!(await p.$('#goal')) && !(await p.$('#simpleGoalCard')));
-    await p.fill('#goal', 'Asystent odpowiada na 80%'); ok('full workshop: a goal in words closes the step and the gap', await p.evaluate(() => pathState(team()).steps.find(s => s.id === 'task').done && !reportGaps(team()).some(g => g[1] === 'brief')));
-    ok('full workshop: keeps its terms', await p.evaluate(() => ragExpLabel(0) === 'Eksperyment 1 z 3' && LIFE_DISC()[0].includes('po czym poznacie') && HELP_SYS().includes('Eksperyment') && !HELP_SYS().includes('WERSJA UPROSZCZONA') && helpCodeStation() === 'w stacji 1 „Zadanie”'));
-    await p.context().close();
   }
 };
 const want = process.argv.slice(2);

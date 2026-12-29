@@ -1,5 +1,5 @@
 // js/views-start.js - Views: home, brief, data folder.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── View: home ───
 // The memo of the one task here (knowledge assistant): the returned lot seen by the quality manager.
 const MEMO_TAIL=()=>T('To ćwiczenie na danych warsztatowych: decyzje podejmujcie tak, jak w swoim zakładzie.');

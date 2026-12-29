@@ -1,5 +1,5 @@
 // js/tasks.js - "Do zrobienia": one framed box per page (and per Proces tab) that says what the team has to do there.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // Each task is [done, text]; the box ticks the done ones from the team's real state and marks the first open one.
 // paintTaskBoxes() redraws every box on screen; renderProg and renderPathBar call it after each change.
 function PAGE_TASKS(key,t=team()){const D=isObj(t.deploy)?t.deploy:{},L=t.lab.rag,q=k=>quizDone(t,k),seen=k=>!!t.seen[k];

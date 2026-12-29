@@ -6,7 +6,7 @@
 # Run by .git/hooks/pre-commit (install with: tools/asset-version.sh --install); safe to run by hand any time.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-PAGES=(rybex-ai-workshop.html index.html)
+PAGES=(index.html)
 
 if [[ "${1:-}" == "--install" ]]; then
   printf '#!/usr/bin/env bash\nexec tools/asset-version.sh --hook\n' > .git/hooks/pre-commit

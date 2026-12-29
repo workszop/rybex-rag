@@ -1,5 +1,5 @@
 // js/state.js - State: the team state object S, its defaults, normalisation and storage.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── State ───
 // The knowledge assistant is built with the language model only (gen stays in the state as 'llm' for the code that reads it).
 // This copy has one track, the knowledge assistant (rag); a team starts on it.

@@ -1,5 +1,5 @@
 // js/lab-core.js - Lab shell: the guided exercise in five steps, walk-in rooms loader, the final-test gate and the list of saved experiments.
-// A classic script: it shares one global scope with the other js/ files; the load order is in rybex-ai-workshop.html.
+// A classic script: it shares one global scope with the other js/ files; the load order is in index.html.
 // ─── View: lab shell ───
 // index.html turns this on before the deferred app scripts load.
 // The original index stays unchanged, while both versions share the same state and handlers.
