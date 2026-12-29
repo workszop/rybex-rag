@@ -185,6 +185,7 @@
 .room-root.is-flat::before { display: none; }
 .room-root.is-flat .room-hint, .room-root.is-flat [data-room-close], .room-root.is-flat .room-full-btn { display: none; }
 .room-root.is-flat .room-toolbar { position: sticky; top: var(--hdr-h, 0px); left: auto; z-index: 5; max-width: 1240px; margin: 8px auto 0; }
+.room-note { max-width: 1240px; margin: 12px auto 0; padding: 12px 16px; border: 1px solid var(--line-2, #C9C2B7); border-radius: 14px; background: var(--paper-2, #F5F3F0); color: var(--ink, #1C1917); font-size: 15px; line-height: 1.45; }
 .room-root.is-flat .room-panel { position: static; max-width: 1240px !important; width: auto; height: auto; max-height: none; margin: 12px auto 0; animation: none; box-shadow: none; }
 .room-root.is-flat .room-panel-body { overflow: visible; max-height: none; }
 .room-root.is-flat .room-panel-foot { position: sticky; bottom: 0; z-index: 4; }

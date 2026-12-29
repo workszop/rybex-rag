@@ -50,6 +50,17 @@ const lang = async (p, l) => { await p.click(`#langSeg [data-l=${l}]`); await p.
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true }); };
 
 const sections = {
+  async slow() {
+    // This browser draws WebGL on the processor, as a computer without a graphics chip does.
+    const p = await open('#/home'); await p.evaluate(() => { location.hash = '#/lab/rag'; }); await p.waitForSelector('.room-root.is-flat');
+    ok('slow: no graphics chip opens the 2D view with a note', await p.evaluate(() => glSlow() && /karty graficznej/.test(document.querySelector('.room-note')?.textContent || '') && !document.querySelector('#roomHost canvas')));
+    ok('slow: the note is on the screen', await p.waitForTimeout(500).then(() => p.$eval('.room-note', e => { const r = e.getBoundingClientRect(), b = document.querySelector('.room-toolbar').getBoundingClientRect(); return r.top >= b.bottom && r.bottom < innerHeight; })));
+    ok('slow: the heavy room is not even downloaded', await p.evaluate(() => !window.ClayRoom && S.rooms !== false));
+    await p.click('#langSeg [data-l=en]'); await p.waitForFunction(() => S.lang === 'en' && /graphics chip/.test(document.querySelector('.room-note')?.textContent || '')); ok('slow: the note is in English too', true);
+    await p.evaluate(() => { roomSrc('rooms/clay-room.js').then(() => { window.ClayRoom.mount = () => { window.__entered = true; const no = () => 0; return { zoom: true, glideTo: no, glideHome: no, setStates: no, setData: no, dispose: no, debug: {} }; /* a stand-in: nothing is drawn */ }; document.querySelector('[data-room-2d]').click(); }); });
+    await p.waitForFunction(() => window.__entered); ok('slow: the 3D button still enters the room, without the note', await p.evaluate(() => !document.querySelector('.room-root.is-flat') && !document.querySelector('.room-note')), await p.evaluate(() => document.querySelector('#roomHost').innerHTML.slice(0, 200)));
+    await p.reload(); await p.waitForSelector('.room-root.is-flat'); ok('slow: after a reload the 2D view is back', true); await p.context().close();
+  },
   async goals() {
     const p = await open('#/brief');
     for (const bad of ['80.5', '1e2', '101', '-1']) {

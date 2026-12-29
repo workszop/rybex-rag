@@ -180,6 +180,8 @@
     const lockX = el('button', { type: 'button', class: 'room-locked-x', 'aria-label': L.lockedClose, title: L.lockedClose }, '\u00d7');
     const lockEl = el('div', { class: 'room-locked', hidden: true }, [lockText, lockGo, lockX]);
     rootEl.append(hint, bar, panel, arriveEl, lockEl, liveEl);
+    // opts.note: a line under the station bar (why the app chose the 2D view).
+    if (opts.note) bar.after(el('p', { class: 'room-note', role: 'note' }, opts.note));
     host.append(rootEl);
     setPanels(opts.panels || {});
 

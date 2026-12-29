@@ -153,7 +153,7 @@ function ragPanes(pane){const M=trMeta().rag,div=h=>{const d=document.createElem
 // ─── Lab: walk-in rooms (rooms/*.js) ───
 // Room mode moves the lab sections just drawn into the five station panels of the track's room (never cloned, so ids,
 // handlers and typed text stay). #roomHost sits outside #main: re-renders keep the canvas and only swap the panels.
-// ?rooms=0 forces the page view (old test suites); S.rooms is the participant's choice; no WebGL2 -> page view with a notice.
+// ?rooms=0 forces the page view (old test suites); S.rooms is the participant's choice; no WebGL2 -> page view with a notice; no graphics chip -> the 2D view with a notice (roomSlow).
 const ROOMS_OFF=new URLSearchParams(location.search).get('rooms')==='0',roomHost=$('#roomHost');
 // The 3D stack (three.js, the engine and the one room script of the track) is fetched when a lab first needs it, not with the page:
 // a team that stays on the pages never downloads it. Until it arrives the lab shows as a page, then render() swaps in the room.
@@ -162,7 +162,14 @@ const roomSrc=u=>roomJs[u]||(roomJs[u]=new Promise((ok,no)=>{const e=document.cr
 const roomLoad=()=>roomSrc('rooms/engine.js').then(()=>roomSrc('rooms/clay-room.js')); // one room: the clay one
 function roomFetch(k){if(roomBusy[k])return;roomBusy[k]=true;roomLoad(k).then(()=>{roomReady[k]=true},()=>{X.roomFail=true}).then(()=>{roomBusy[k]=false;if(S.view==='lab'&&S.sub.lab===k)render()})}
 let glMemo;const glOk=()=>{if(glMemo===undefined)try{const g=document.createElement('canvas').getContext('webgl2');glMemo=!!g;const l=g&&g.getExtension('WEBGL_lose_context');if(l)l.loseContext()}catch(e){glMemo=false}return glMemo};
-const roomCan=()=>!X.roomFail&&(window.Rooms?Rooms.supported():glOk()),roomWant=()=>!ROOMS_OFF&&S.rooms!==false&&roomCan(),roomOk=(k=S.sub.lab)=>roomWant()&&!!window.Rooms&&!!roomReady[k];
+// No usable graphics chip: the browser draws WebGL on the processor and the 3D room would freeze the page. The lab then opens in 2D
+// with a note; "Pokój 3D" still enters the room, until the page is reloaded (X.roomTry), so a computer that hangs is not trapped.
+let slowMemo;const glSlow=()=>{if(slowMemo===undefined)try{const ctx=o=>document.createElement('canvas').getContext('webgl2',o),free=g=>{const l=g&&g.getExtension('WEBGL_lose_context');if(l)l.loseContext()},g=ctx();
+ if(!g)return slowMemo=false;const e=g.getExtension('WEBGL_debug_renderer_info'),name=[g.getParameter(g.RENDERER),e&&g.getParameter(e.UNMASKED_RENDERER_WEBGL)].join(' ');free(g);
+ slowMemo=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);if(!slowMemo){const h=ctx({failIfMajorPerformanceCaveat:true});slowMemo=!h;free(h)}}catch(e){slowMemo=false}return slowMemo};
+const roomSlow=()=>!X.roomTry&&glSlow();
+const ROOM_SLOW=()=>T('Na tym komputerze pokój 3D bardzo by się zacinał (brak działającej karty graficznej), dlatego od razu widzicie widok 2D. Zadania są te same. Jeśli mimo to chcecie spróbować, kliknijcie „Pokój 3D”.','The 3D room would be very slow on this computer (no working graphics chip), so the 2D view opens straight away. The tasks are the same. To try it anyway, click “3D room”.');
+const roomCan=()=>!X.roomFail&&(window.Rooms?Rooms.supported():glOk()),roomWant=()=>!ROOMS_OFF&&S.rooms!==false&&roomCan()&&!roomSlow(),roomOk=(k=S.sub.lab)=>roomWant()&&!!window.Rooms&&!!roomReady[k];
 const roomBar=()=>ROOMS_OFF?'':S.rooms===false?(roomCan()?`<p class="mt" style="margin-bottom:0"><button type="button" class="btn-ghost btn-sm" id="roomOn">${ic('box')}${T('Wejdźcie do pokoju 3D')}</button></p>`:''):roomCan()?'':`<p class="hint mt" id="roomNote" style="margin-bottom:0">${T('Ta przeglądarka nie pokaże pokoju 3D (brak WebGL2), dlatego zadanie jest w zwykłym widoku strony.')}</p>`;
 const ROOM_TITLES=()=>simpleWorkshop()?({brief:{pl:'Notatka i kod',en:'Note and code'},data:{pl:'Dokumenty',en:'Documents'},method:{pl:'Baza wiedzy',en:'Knowledge base'},experiment:{pl:'Próby',en:'Tries'},results:{pl:'Porównanie',en:'Comparison'}}):({brief:{pl:'Zadanie',en:'Brief'},data:{pl:'Dane',en:'Data'},method:{pl:'Budowa',en:'Build'},experiment:{pl:'Eksperyment',en:'Experiment'},results:{pl:'Wyniki',en:'Results'}});
 // What the room shows of the real data: the document codes.
@@ -188,7 +195,7 @@ const ROOM_STATIONS=['brief','data','method','experiment','results'],roomSeen=k=
 function roomSync(k){const flat=k==='rag'&&!ROOMS_OFF&&!roomWant();
  if(flat&&!window.Rooms)roomSrc('rooms/engine.js').then(()=>{if(S.view==='lab'&&S.sub.lab===k)render()},()=>{});
  if(!flat&&roomWant()&&!roomReady[k])roomFetch(k);
- if(!(flat?!!window.Rooms:roomOk(k))){roomDispose();roomHost.dataset.roomStatus=roomBusy[k]?'loading':'2d';const b=$('#roomOn');if(b)b.onclick=()=>guardRun(()=>{S.rooms=true;save();render()});return}
+ if(!(flat?!!window.Rooms:roomOk(k))){roomDispose();roomHost.dataset.roomStatus=roomBusy[k]?'loading':'2d';const b=$('#roomOn');if(b)b.onclick=()=>guardRun(()=>{S.rooms=true;X.roomTry=true;save();render()});return}
  roomHost.classList.toggle('is-flat',flat);if(flat){const ro=$('#roomOn');if(ro)ro.closest('p').remove()}
  const pane=(...n)=>{const d=document.createElement('div');d.className='room-pane';d.append(...n.filter(Boolean));return d};
  // The knowledge assistant walks as a wizard: one task per station, built from the lab's own blocks (moved, never cloned).
@@ -197,7 +204,7 @@ function roomSync(k){const flat=k==='rag'&&!ROOMS_OFF&&!roomWant();
  mainEl.replaceChildren($('.page-head',mainEl));const r=X.room,data=P.data;roomHost.hidden=false;document.body.classList.add('in-room');roomHost.style.setProperty('--room-head',Math.ceil(mainEl.getBoundingClientRect().height)+2+'px');
  if(r&&r.track===k&&r.lang===S.lang&&r.team===S.team&&!!r.flat===flat&&r.handle.status!=='disposed'){r.handle.setPanels(P);r.data=data;if(k==='rag'){ragExpRender();ragPickRender()}return}
  // Seen-progress: the team's data file counts as seen when the data station opens, as on the data page.
- const h=Rooms.mount({host:roomHost,track:k,lang:S.lang,data:roomData(k),titles:ROOM_TITLES(),panels:P,seen:roomSeen(k),fullStations:k==='rag'?ROOM_STATIONS:['experiment'],guide:seen=>roomGuide(k,seen),gate:k==='rag'?ragGate:null,flat,start:X.roomLast,onEnter3d:flat&&roomCan()?()=>guardRun(()=>{S.rooms=true;save();render()}):null,onSave:S.example?null:exportTeam,
+ const h=Rooms.mount({host:roomHost,track:k,lang:S.lang,data:roomData(k),titles:ROOM_TITLES(),panels:P,seen:roomSeen(k),fullStations:k==='rag'?ROOM_STATIONS:['experiment'],guide:seen=>roomGuide(k,seen),gate:k==='rag'?ragGate:null,flat,note:flat&&S.rooms!==false&&roomCan()&&roomSlow()?ROOM_SLOW():'',start:X.roomLast,onEnter3d:flat&&roomCan()?()=>guardRun(()=>{S.rooms=true;X.roomTry=true;save();render()}):null,onSave:S.example?null:exportTeam,
   // A station opened with the room cut by the fold or by the sticky bars: scroll so the room's top sits just under them (the whole room and panel in view, the page heading fully above).
   onOpen:s=>{X.roomLast=s;const t=team(),b=roomHost.getBoundingClientRect(),top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h'))||0;if(b.bottom>innerHeight+2||b.top<top-2)window.scrollBy(0,b.top-top);
    if(ROOM_STATIONS.includes(s)&&!t.seen['room.'+k+'.'+s]){t.seen['room.'+k+'.'+s]=true;save()}
