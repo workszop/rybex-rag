@@ -159,7 +159,7 @@ const ROOMS_OFF=new URLSearchParams(location.search).get('rooms')==='0',roomHost
 // a team that stays on the pages never downloads it. Until it arrives the lab shows as a page, then render() swaps in the room.
 const roomJs={},roomReady={},roomBusy={};
 const roomSrc=u=>roomJs[u]||(roomJs[u]=new Promise((ok,no)=>{const e=document.createElement('script');e.src=u+assetV();e.onload=ok;e.onerror=()=>no(new Error(u));document.head.appendChild(e)}));
-const roomLoad=k=>roomSrc('vendor/three/three.global.js').then(()=>roomSrc('rooms/engine.js')).then(()=>roomSrc('rooms/room-'+k+'.js'));
+const roomLoad=()=>roomSrc('rooms/engine.js').then(()=>roomSrc('rooms/clay-room.js')); // one room: the clay one
 function roomFetch(k){if(roomBusy[k])return;roomBusy[k]=true;roomLoad(k).then(()=>{roomReady[k]=true},()=>{X.roomFail=true}).then(()=>{roomBusy[k]=false;if(S.view==='lab'&&S.sub.lab===k)render()})}
 let glMemo;const glOk=()=>{if(glMemo===undefined)try{const g=document.createElement('canvas').getContext('webgl2');glMemo=!!g;const l=g&&g.getExtension('WEBGL_lose_context');if(l)l.loseContext()}catch(e){glMemo=false}return glMemo};
 const roomCan=()=>!X.roomFail&&(window.Rooms?Rooms.supported():glOk()),roomWant=()=>!ROOMS_OFF&&S.rooms!==false&&roomCan(),roomOk=(k=S.sub.lab)=>roomWant()&&!!window.Rooms&&!!roomReady[k];

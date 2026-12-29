@@ -12,7 +12,7 @@ import { lowContrast } from './contrast.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.G_PORT || 8797, BASE = `http://127.0.0.1:${PORT}`, MOCK = `${BASE}/mock`;
-// rooms=0: the lab as the plain page (the walk-in 3D rooms have their own suite, tests/rooms.mjs integration).
+// rooms=0: the lab as the plain page (the walk-in 3D rooms have their own test, tests/clay.mjs).
 const APP = (q = '') => `${BASE}/rybex-ai-workshop.html?ai=${encodeURIComponent(MOCK)}&rooms=0&i18n=all${q}`;
 const want = process.argv.slice(2);
 const run = s => !want.length || want.includes(s);

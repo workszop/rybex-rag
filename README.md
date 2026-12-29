@@ -13,7 +13,7 @@ Removed from the upstream app:
 
 Changed: every team works on the knowledge assistant from the start (`track:'rag'`), step 3 of the path is "Zadanie i kryterium" (read the memo, write a success criterion), and the "Pokażcie przykład zespołu" preview is a knowledge-assistant project. Team files from the full app load, with entries of the other tracks dropped.
 
-Not yet adapted: `tests/guided.mjs`, `tests/ai.mjs`, `tests/rooms.mjs`, `prezentacja.html`, `tools/record-replay.mjs` and `replay.json` still cover all five tracks. `tests/i18n.mjs` passes; in `guided.mjs` the `ragdata` and `ragtypes` sections pass, and sections that drive the removed labs fail in their own test code.
+Not yet adapted: `tests/guided.mjs`, `tests/ai.mjs`, `prezentacja.html`, `tools/record-replay.mjs` and `replay.json` still cover all five tracks. `tests/i18n.mjs` passes; in `guided.mjs` the `ragdata` and `ragtypes` sections pass, and sections that drive the removed labs fail in their own test code.
 
 The cost demo ("Tokeny i koszt") fetches live prices of the newest Claude Sonnet and GPT Terra models from OpenRouter's public model list; the last good result is cached in localStorage for use offline. In the 3D room the experiment station opens full window on screens wider than 900 px (`fullStations` in `Rooms.mount`).
 
@@ -99,28 +99,17 @@ Each lab task opens in its own first-person 3D room: line 2 of the production ha
 - 2D toggle: "Widok 2D" (2D view) in the toolbar switches to the plain page, and "Wejdźcie do pokoju 3D" (Enter the 3D room) switches back. The choice is saved with the browser state. `?rooms=0` forces the plain page without saving anything (the older test suites use it).
 - Fallback: without WebGL2, or when the room fails to start, the lab is shown as the plain page with a one-line notice. If the GPU drops the 3D view later, the toolbar and panels stay and only the 3D picture goes.
 - The room shows real app data: can photos on the vision monitor (they replace the drawn cans as soon as the photos load), document codes, complaint categories, one product's sales and a vibration window.
-- Look: each room has one side key light with shadows and weak fill. The engine adds the rest for every room: soft contact shadows under whatever stands on the floor (traced from the room's own geometry near the floor, or a hand-made `contacts` list in the room spec), an HDR reflection environment for metal, glass and gloss paint, a pool of light on the floor at each station that brightens with the station's glow, neutral tone mapping (`exposure` per room) and a light vignette. `kit.mat` takes `roughMap` (uneven gloss on large surfaces) and `bump` (relief from the colour map); `kit.rbox` and a batch's `rbox` make bevelled boxes for parts seen up close.
-- Files: `rooms/engine.js` (camera, stations, panels), `rooms/room-*.js` (one per track) and `rooms/rooms.css`. They are classic scripts, so the rooms also work from `file://`.
-- Three.js r170 is vendored in `vendor/three/`. The app loads `vendor/three/three.global.js`, a classic-script wrapper that sets `window.THREE`, because module scripts do not load from `file://`. Rebuild it after replacing the vendored files:
+- The knowledge-assistant room is sculpted in clay with the claymation kit by fournarin (MIT, `rooms/clay/LICENSE`) and three.js 0.162. The robot walks to a station by itself; the prompt "Otwórz zadanie" appears when it has arrived. The camera always stays inside the room. The exercises in the panels are the app's own.
+- Files: `rooms/engine.js` (toolbar, guide, prompts, panels), `rooms/clay-room.js` (the built room) and `rooms/rooms.css`. They are classic scripts, so the room also works from `file://`.
+- Sources of the room, in `rooms/clay/`: `scenes/room.js` (the sculpting, the robot, the camera), `src/logic.js` (walking), `src/clay-room.js` (connects the room to the engine), `lib/` and `stage/` (the kit). After a change there:
 
 ```bash
-node tools/build-three-global.mjs          # writes vendor/three/three.global.js
-node tools/build-three-global.mjs --check  # exits 1 when it is out of date
+cd rooms/clay && npm install
+npm run build   # writes rooms/clay-room.js
+npm test        # the walking rules
 ```
 
-Room tests are in `tests/rooms.mjs` (not part of `npm test`), sections `engine look integration file`; without a section all four run:
-
-```bash
-cd tests
-node rooms.mjs                    # all sections
-node rooms.mjs integration file   # the real app in the lab, and the app opened from disk
-ROOMS_TRACKS=rag,forecast node rooms.mjs look
-ROOMS_GL=swiftshader ROOMS_PICK_MS=8000 node rooms.mjs   # no GPU: software renderer, slower clicks allowed
-```
-
-- `engine` checks the engine on a test page (`tests/rooms-fixture.html`). `look` builds every room and checks draw calls, frame time, brightness, labels and reduced motion. `integration` runs the real app through the mock Worker on port 8799: panels, seen-progress, the baseline equal to the plain page, typing, a model run and its stop, track, language and team switches, jump links, the 2D toggle, the fallback, scrolling, camera framing, the photo refresh and resizing. `file` opens the app from disk.
-- WebGL runs on the machine's GPU through ANGLE (`--use-angle=gl`). `ROOMS_GL=swiftshader` uses the software renderer instead. It is about ten times slower, so raise `ROOMS_PICK_MS` (how long a click on a station may take to open it, default 2000).
-- Run it on its own: a second GPU-heavy browser at the same time can crash the test browser. Screenshots go to `scratch/rooms/` (not committed).
+The room test plays the whole lab through the mock class server (not part of `npm test`; it needs a GPU and Chrome): `cd tests && node clay.mjs lab|phone|firefox|file`. Screenshots go to `scratch/clay/` (not committed).
 
 ## Company site
 
@@ -157,11 +146,11 @@ Classic scripts and plain CSS, no bundler, no modules (they must keep working fr
 | `js/*.js` | The app in load order: `data`, `docs`, `constants`, `state`, `helpers`, `vision-engine`, `ai-client`, `logging`, `routing-path`, `views-start`, `site-personas`, `demos`, `lab-core`, `lab-vision`, `prompt-versions`, `lab-rag`, `lab-complaints`, `lab-forecast`, `lab-maint`, `challenges`, `golive`, `deliver`, `trainer`, `main` |
 | `i18n/en.js` | The English texts, keyed by the Polish text |
 | `vendor/icons.js` | The lucide icons the app uses (`node tools/build-icons.mjs`) |
-| `vendor/three/`, `rooms/` | three.js, the 3D room engine and one script per track room, fetched when a lab first needs them |
+| `rooms/` | The room engine and the clay room with its sources (`rooms/clay/`), fetched when a lab first needs them |
 
 - The `js/` files share one global scope and run in the order of the `<script>` tags. A function declaration is not hoisted across files, so code that runs while a file loads can only call what an earlier file defined (`rng` and `gauss` sit at the top of `data.js` for that reason).
 - Texts: `T('Polish text')` returns the Polish text; the English comes from `i18n/en.js`, which is fetched only when an English reader needs it (at start, or when the language is switched). `T('Polish', 'English')` keeps both inline, for texts with `${}` parts or a Polish text that needs more than one English version. Add the English of a new `T('...')` to `i18n/en.js`; `node tests/i18n.mjs` fails when an entry is missing or unused. `?i18n=all` loads the dictionary for everyone (the test suites flip the language directly).
-- The 3D stack loads on demand: three.js, the engine and the one room script of the team's track, when a lab first needs them. Until then the lab shows as a page, then the room replaces it.
+- The 3D stack loads on demand: the engine and the clay room (three.js included), when a lab first needs them. Until then the lab shows as a page, then the room replaces it.
 
 ## Tests
 

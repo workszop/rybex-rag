@@ -233,3 +233,11 @@
 @keyframes room-arrive-in { from { opacity: 0; transform: translate(-50%, 14px); } }
 @media (max-width: 900px) { .room-zoom { top: auto; right: auto; left: 12px; bottom: 200px; } .room-arrive { flex-wrap: wrap; justify-content: center; border-radius: 20px; bottom: 16px; } }
 @media (prefers-reduced-motion: reduce) { .room-zoom, .room-arrive { transition: none; animation: none; } }
+
+/* ---- The clay room ---- */
+.clay-wait { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 12px 20px; border-radius: 14px; background: #fff; color: var(--ink, #1C1917); font-weight: 600; }
+.clay-tag { position: absolute; z-index: 2; transform: translate(-50%, calc(-100% - 14px)); padding: 6px 12px; border-radius: 10px; background: #fff; color: var(--ink, #1C1917); font-weight: 700; font-size: 14px; white-space: nowrap; pointer-events: none; box-shadow: 0 3px 10px rgba(16, 60, 88, .2); }
+.clay-tag[hidden] { display: none; }
+/* Messages sit above the arrival prompt, not on it. */
+body.in-room .toast { bottom: 96px; }
+@media (max-width: 900px) { body.in-room .toast { bottom: 172px; } }
