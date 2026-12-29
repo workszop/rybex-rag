@@ -1,6 +1,6 @@
 # RAG Lab – Rybex
 
-**Pages:** `index.html` is the guided workshop, so https://rybex-rag.workszop.org/ opens it directly. `alternative_index.html` is its former address and only forwards to it; the query string and the hash are kept. `old_index.html` is the archived previous front page (it forwards to the full workshop, `rybex-ai-workshop.html`); do not link to it.
+**Pages:** `index.html` is the guided workshop, so https://rybex-rag.workszop.org/ opens it directly. `alternative_index.html` is its former address and only forwards to it; the query string and the hash are kept. `old_index.html` forwards there too. The full workshop, `rybex-ai-workshop.html`, is no longer taught: nothing in the app links to it, and only the tests and tools still open it.
 
 A copy of the Rybex workshop app (branch `simple` of `workszop/rybex`) cut down to one track: the **company knowledge assistant (RAG)**. Participants build a RAG pipeline on 12 Rybex documents (choose documents, fragment size and overlap, build the vector base, ask questions, run the practice set, reveal the final test once) inside the same nine-step guided path, company website, demos, risk cards, architecture and report.
 

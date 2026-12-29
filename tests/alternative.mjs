@@ -31,7 +31,9 @@ const errs = [];
   await p.goto(`${BASE}/index.html`).then(ready); ok('address: index.html is the app', new URL(p.url()).pathname === '/index.html', p.url());
   await p.route(u => u.pathname === '/', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html })); // the mock server has no directory index
   await p.goto(`${BASE}/alternative_index.html?i18n=all#/data`); await p.waitForURL(u => !u.pathname.includes('alternative')); await ready();
-  ok('address: the former page forwards to the root, query and hash kept', p.url().startsWith(`${BASE}/?i18n=all`) && p.url().includes('#/data'), p.url()); await ctx.close();
+  ok('address: the former page forwards to the root, query and hash kept', p.url().startsWith(`${BASE}/?i18n=all`) && p.url().includes('#/data'), p.url());
+  await p.goto(`${BASE}/old_index.html`); await p.waitForURL(u => !u.pathname.includes('old_index')); ok('address: the archived front page leads here, not to the full workshop', new URL(p.url()).pathname === '/', p.url());
+  ok('nothing in the app links to the full workshop', !(await p.$('a[href*="rybex-ai-workshop"]')) && !html.includes('rybex-ai-workshop')); await ctx.close();
 }
 async function open(hash, { page, q, seed } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, reducedMotion: 'reduce' }), p = await ctx.newPage();

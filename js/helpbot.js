@@ -7,7 +7,7 @@
 const HELP_REPO='https://raw.githubusercontent.com/workszop/rybex-rag/main/';
 // js/constants.js and js/demos.js are left out on purpose: they hold answer keys (the scoring patterns of the questions, quiz answers,
 // the puzzle order), and so is js/demo-seed.js (the demo team's solution).
-const HELP_FILES=['README.md','rybex-ai-workshop.html','js/ai-client.js','js/data.js','js/deliver.js','js/deploy.js','js/docs.js','js/golive.js','js/helpers.js','js/lab-core.js','js/lab-rag.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/views-start.js','rooms/engine.js','rooms/clay/scenes/room.js','js/edu-gateway.js'];
+const HELP_FILES=['README.md','index.html','js/ai-client.js','js/data.js','js/deliver.js','js/deploy.js','js/docs.js','js/golive.js','js/helpers.js','js/lab-core.js','js/lab-rag.js','js/logging.js','js/routing-path.js','js/site-personas.js','js/state.js','js/views-start.js','rooms/engine.js','rooms/clay/scenes/room.js','js/edu-gateway.js'];
 const HELP_MAX_READ=7000,HELP_HISTORY=10;
 const HELP_GUIDE=`APLIKACJA „RAG Lab – Rybex” (warsztaty: asystent wiedzy firmowej, RAG). Fikcyjny zakład konserw rybnych Rybex. Zespoły studentów budują asystenta, który odpowiada pracownikom na pytania o procedury, cytując źródła. Działa w przeglądarce, bez instalacji; praca zespołu zapisuje się w tej przeglądarce (localStorage), plik zespołu można pobrać i wczytać (pasek zespołu na górze).
 
